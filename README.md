@@ -67,8 +67,7 @@ Anserin only runs what is on screen. Close a panel or page and its timers, polli
 
 | Distro | Support |
 | --- | --- |
-| **Arch Linux** | The installer sets up everything. Anserin is built and tested on Arch. |
-| **Arch-based** (EndeavourOS, CachyOS, Manjaro…) | Same as Arch. |
+| **Arch Linux, Arch-based (EndeavourOS, CachyOS, Manjaro…)** | The installer sets up everything. Anserin is built and tested on Arch. |
 | **Anything else** | Not supported yet. Install the packages listed at the top of `install/install.sh` yourself and the installer will verify them and carry on. |
 
 ## Install
