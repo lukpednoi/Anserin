@@ -8,10 +8,15 @@ Item {
     readonly property bool busy: writer.running || probe.running
     property string appliedStyle: ""
     property string error: ""
+    property bool declarative: false
     readonly property string helper: Caching.anserinDir + "/scripts/theming/sddm-theme.py"
 
     function select(style) {
         if (busy || ["old", "new", "win11"].indexOf(style) < 0) return;
+        if (declarative) {
+            error = "On NixOS, configure the SDDM theme declaratively via programs.anserin.sddm.theme.";
+            return;
+        }
         error = "";
         writer.style = style;
         writer.running = true;
@@ -25,7 +30,11 @@ Item {
         stderr: StdioCollector { id: statusError }
         onExited: code => {
             if (code === 0) {
-                try { root.appliedStyle = JSON.parse(statusOutput.text).style; }
+                try {
+                    const info = JSON.parse(statusOutput.text);
+                    root.appliedStyle = info.style || "";
+                    root.declarative = info.declarative === true;
+                }
                 catch (error) { root.error = "Could not read the active SDDM theme"; }
             } else root.error = statusError.text.trim();
         }

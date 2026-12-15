@@ -8,8 +8,17 @@ if [ -z "${ANSERIN_DIR:-}" ]; then
 fi
 
 export QS_DIR="$ANSERIN_DIR/quickshell"
-# Anserin's own helper program (src/quickshell/native/core, built by scripts/build-core.py when the shell starts)
-export ANSERIN_CORE="$(dirname "$ANSERIN_DIR")/.lab-data/core-build/bin/anserin-core"
+# Anserin's own helper program (src/quickshell/native/core, prebuilt in libexec/core or built by scripts/build-core.py)
+_anserin_root="$(dirname "$ANSERIN_DIR")"
+if [ -z "${ANSERIN_CORE_DIR:-}" ]; then
+    if [ -x "$_anserin_root/libexec/core/bin/anserin-core" ]; then
+        export ANSERIN_CORE_DIR="$_anserin_root/libexec/core"
+    else
+        export ANSERIN_CORE_DIR="$_anserin_root/.lab-data/core-build"
+    fi
+fi
+export ANSERIN_CORE="$ANSERIN_CORE_DIR/bin/anserin-core"
+unset _anserin_root
 export MAIN_QML="$QS_DIR/Shell.qml"
 : "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must be set}"
 

@@ -5,10 +5,17 @@ source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/caching.sh"
 CONFIG_SETTINGS_JSON="${QS_SETTINGS:-$HOME/.config/anserin/settings.json}"
 
 _config_ensure_settings() {
-    local dir
+    local dir default_cfg
     dir="$(dirname "$CONFIG_SETTINGS_JSON")"
     [[ -d "$dir" ]] || mkdir -p "$dir"
-    [[ -s "$CONFIG_SETTINGS_JSON" ]] || echo '{}' > "$CONFIG_SETTINGS_JSON"
+    if [[ ! -s "$CONFIG_SETTINGS_JSON" ]]; then
+        default_cfg="$(dirname "$ANSERIN_DIR")/config/anserin/settings.json"
+        if [[ -r "$default_cfg" ]]; then
+            install -m 644 "$default_cfg" "$CONFIG_SETTINGS_JSON"
+        else
+            echo '{}' > "$CONFIG_SETTINGS_JSON"
+        fi
+    fi
 }
 
 get_setting() {

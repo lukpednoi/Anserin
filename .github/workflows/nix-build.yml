@@ -1,0 +1,57 @@
+name: Nix Build
+
+on:
+  push:
+    branches: [main, "change/nixos-*"]
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "nix/**"
+      - "bin/**"
+      - "config/**"
+      - "scripts/swap-shell.py"
+      - "src/quickshell/native/**"
+      - "src/scripts/caching.sh"
+      - "src/scripts/config.sh"
+      - "src/scripts/build-core.py"
+      - "src/scripts/build-glass-video.py"
+      - "version.txt"
+      - ".github/workflows/nix-build.yml"
+  pull_request:
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "nix/**"
+      - "bin/**"
+      - "src/quickshell/native/**"
+      - ".github/workflows/nix-build.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: DeterminateSystems/nix-installer-action@main
+
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Evaluate flake outputs
+        run: nix flake check --no-build
+
+      - name: Build Anserin package
+        run: nix build .#default --print-build-logs
+
+      - name: Smoke-test CLI and prebuilt native artifacts
+        run: |
+          ./result/bin/anserin --version
+          ./result/bin/anserind --version
+          test -x ./result/share/anserin/libexec/core/bin/anserin-core
+          test -x ./result/share/anserin/libexec/core/bin/anserin-wallpaper
+          test -f ./result/share/anserin/libexec/core/module/libanserincore.so
+          test -f ./result/share/anserin/src/quickshell/native/video/libanserinvideo.so
+          test -x ./result/share/anserin/src/quickshell/native/audio/anserin-audio
+
+      - name: Build SDDM themes package
+        run: nix build .#sddm-themes --out-link result-sddm --print-build-logs

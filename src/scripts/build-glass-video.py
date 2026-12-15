@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the local Qt video-sink bridge only when its source changed."""
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,9 @@ LIBRARY = SOURCE / "libanserinvideo.so"
 
 
 def main():
+    # Read-only prebuilt install (e.g. NixOS /nix/store): skip pkg-config and cmake.
+    if LIBRARY.is_file() and not os.access(SOURCE, os.W_OK):
+        return
     qt_version = subprocess.check_output(["pkg-config", "--modversion", "Qt6Core"], text=True).strip()
     build = ROOT / ".lab-data/glass-video-build"
     version_file = build / "qt-version"

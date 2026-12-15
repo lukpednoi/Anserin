@@ -40,13 +40,24 @@ def sync(directory):
     marker = directory / '.assets-imported'
     if not marker.exists():
         shutil.copytree(ROOT / 'config/fastfetch', directory, dirs_exist_ok=True)
+        os.chmod(directory, 0o755)
+        for root, dirs, names in os.walk(directory):
+            os.chmod(root, 0o755)
+            for name in dirs:
+                os.chmod(os.path.join(root, name), 0o755)
+            for name in names:
+                os.chmod(os.path.join(root, name), 0o644)
         marker.touch()
     for folder in FOLDERS.values():
         (directory / folder).mkdir(exist_ok=True)
     source = ROOT / 'config/fastfetch/config.jsonc'
     target = directory / 'config.jsonc'
-    if not target.exists() or target.read_bytes() != source.read_bytes():
-        shutil.copy2(source, target)
+    source_bytes = source.read_bytes()
+    if not target.exists() or target.read_bytes() != source_bytes:
+        tmp = directory / '.config.jsonc.tmp'
+        tmp.write_bytes(source_bytes)
+        tmp.chmod(0o644)
+        tmp.replace(target)
 
 
 def files(directory, kind):

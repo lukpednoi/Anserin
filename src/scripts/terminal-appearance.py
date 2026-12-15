@@ -253,7 +253,9 @@ def apply_desktop(directory, config):
     if not config.exists() or not os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
         return
     content = config.read_text()
-    if hyprland_hook() not in content and '/config/terminal/desktop-profile.lua' not in content:
+    if (hyprland_hook() not in content
+            and '/config/terminal/desktop-profile.lua' not in content
+            and '/hypr/anserin.lua' not in content):
         return
     content = (directory / 'hyprland.lua').read_text()
     applied = directory / 'hyprland.applied.lua'

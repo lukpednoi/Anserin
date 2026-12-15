@@ -45,8 +45,19 @@ def status(system=Path("/")):
     conf = configuration(system)
     current = conf.get("Theme", "Current", fallback="")
     directory = conf.get("Theme", "ThemeDir", fallback="/usr/share/sddm/themes")
-    style = next((key for key, value in STYLES.items() if value == current), "") if directory in ("/usr/share/sddm/themes", "/usr/share/sddm/themes/anserin") else ""
-    return {"style": style, "theme": current, "directory": directory, "managed": directory == "/usr/share/sddm/themes/anserin"}
+    is_nixos = (system / "etc/NIXOS").exists()
+    known_dirs = ("/usr/share/sddm/themes", "/usr/share/sddm/themes/anserin", "/run/current-system/sw/share/sddm/themes")
+    dir_matches = directory in known_dirs or (is_nixos and directory.startswith("/nix/store/"))
+    style = next((key for key, value in STYLES.items() if value == current), "") if dir_matches else ""
+    result = {
+        "style": style,
+        "theme": current,
+        "directory": directory,
+        "managed": directory == "/usr/share/sddm/themes/anserin",
+    }
+    if is_nixos:
+        result["declarative"] = True
+    return result
 
 
 def content(style):
@@ -97,6 +108,8 @@ def copy_themes(source, destination):
 
 
 def apply(style, source=SOURCE, system=Path("/")):
+    if (system / "etc/NIXOS").exists():
+        raise ValueError("On NixOS, configure the SDDM theme declaratively via programs.anserin.sddm.theme.")
     settings = content(style)
     planned = configuration(system, settings)
     if planned.get("Theme", "Current") != STYLES[style] or planned.get("Theme", "ThemeDir") != "/usr/share/sddm/themes/anserin":

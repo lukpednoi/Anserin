@@ -55,7 +55,11 @@ Item {
     }
     Process {
         id: build
-        command: ["make", "-C", Caching.qsDir + "/native/audio", "OUT=anserin-audio"]
+        command: [
+            "sh", "-c",
+            "if [ -x \"$1/anserin-audio\" ] && [ ! -w \"$1\" ]; then exit 0; fi; exec make -C \"$1\" OUT=anserin-audio",
+            "sh", Caching.qsDir + "/native/audio"
+        ]
         stderr: StdioCollector { id: buildError }
         onExited: code => {
             root.error = code === 0 ? "" : buildError.text.trim();

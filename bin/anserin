@@ -7,7 +7,12 @@ fi
 case "$1" in
     -up)
         [[ $# == 1 ]] || { printf 'Usage: anserin -start | -end | -up | -ver\n' >&2; exit 2; }
-        exec bash "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../install/update.sh"
+        _up_root="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")"
+        if [[ "$_up_root" == /nix/store/* ]]; then
+            printf 'Anserin is managed by Nix (%s).\nUpdate it through your flake instead (e.g. nix flake update anserin && sudo nixos-rebuild switch).\n' "$_up_root" >&2
+            exit 1
+        fi
+        exec bash "$_up_root/install/update.sh"
         ;;
     -start|-end|-ver)
         if [[ $# != 1 ]]; then

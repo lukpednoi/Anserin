@@ -14,7 +14,7 @@ Item {
     property bool ready: false
     property bool core: false
     readonly property bool gamma: core
-    readonly property string buildDir: Caching.anserinDir + "/../.lab-data/core-build"
+    readonly property string buildDir: Quickshell.env("ANSERIN_CORE_DIR") || (Caching.anserinDir + "/../.lab-data/core-build")
     readonly property string coreBin: buildDir + "/bin/anserin-core"
     readonly property string wallpaperBin: buildDir + "/bin/anserin-wallpaper"
     readonly property string moduleDir: buildDir + "/module"

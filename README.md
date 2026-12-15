@@ -69,6 +69,7 @@ Anserin only runs what is on screen. Close a panel or page and its timers, polli
 | --- | --- |
 | **Arch Linux** | The installer sets up everything. Anserin is built and tested on Arch. |
 | **Arch-based** (EndeavourOS, CachyOS, Manjaro…) | Same as Arch. |
+| **NixOS** | Supported via Nix Flake (package, NixOS module, Home Manager module). See [docs/nixos.md](docs/nixos.md). |
 | **Anything else** | Not supported yet. Install the packages listed at the top of `install/install.sh` yourself and the installer will verify them and carry on. |
 
 ## Install
@@ -85,6 +86,8 @@ Manual clone:
 git clone https://github.com/lukpednoi/Anserin.git ~/.local/share/anserin
 bash ~/.local/share/anserin/install/install.sh
 ```
+
+**NixOS (Flakes):** See **[docs/nixos.md](docs/nixos.md)** for the NixOS and Home Manager module setup.
 
 ## Usage
 
