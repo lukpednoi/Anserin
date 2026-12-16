@@ -119,7 +119,7 @@ This enables Anserin's terminal appearance, Scrollable Tiling, Infinite Desktop,
 
 ## 4. Quick test without installing
 
-From inside a running Hyprland session:
+From inside a running Hyprland session (if you already have another Anserin instance running, stop it first with `anserin -end` — Hyprland and your windows stay open):
 
 ```bash
 nix run github:lukpednoi/Anserin -- -start
