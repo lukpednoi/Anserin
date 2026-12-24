@@ -24,7 +24,7 @@ var tabs = [
                 { id: "ThemeLockscreen", key: "theme_lockscreen", name: "Lock screen", icon: "󰌾", file: "" }
             ]
         },
-        { id: "Panel", key: "panel", name: "Panel", icon: "󰕮", file: "", panelPage: true },
+        { id: "Panel", key: "desktop", name: "Desktop", icon: "󰕮", file: "", panelPage: true },
         { id: "Apps", key: "apps", name: "Apps", icon: "󰵆", file: "", iconOffsetX: 0 },
         { id: "Terminal", key: "terminal", name: "Terminal", icon: "󰆍", file: "", iconOffsetX: 0 },
         { id: "Keybind", key: "keybind", name: "Keybind", icon: "󰌌", file: "", iconOffsetX: 0 },

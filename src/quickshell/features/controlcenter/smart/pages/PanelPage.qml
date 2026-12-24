@@ -29,7 +29,7 @@ Column {
     readonly property real wsCount: bs.workspaceCount !== undefined ? bs.workspaceCount : 8
     readonly property bool wsHideEmpty: bs.hideEmptyWorkspaces !== undefined ? Boolean(bs.hideEmptyWorkspaces) : false
     readonly property real wsVisLimit: bs.workspaceVisibleLimit || 3
-    readonly property var wsStyles: ["pills", "numbers", "pacman"]
+    readonly property var wsStyles: ["pills", "numbers", "pacman", "solar"]
     readonly property int wsStyleIdx: Math.max(0, wsStyles.indexOf(bs.workspacesStyle || "pills"))
     readonly property bool musicSpinRecord: Config.getSetting("bar.musicSpinningRecord", (bs.musicStyle || "full") === "record")
     readonly property bool musicBarEnabled: Config.getSetting("panel.musicBar.enabled", false) === true
