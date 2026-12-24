@@ -1,6 +1,45 @@
 {
   "versions": [
     {
+      "version": "0.5.6",
+      "date": "2026-12-24",
+      "posts": [
+        {
+          "id": "welcome-space-cover-banner",
+          "tag": "feature",
+          "title": "New space-themed Welcome cover banner and README header",
+          "details": "Control Center -> Control -> Welcome now features a pure-code deep-space cover banner: a balanced twinkling starfield, frameless theme-tinted Anserin logo on the left, centered \"Anserın shell\" in Fredoka with a small spinning star above the ı, an Astronaut Call Duck inside a bubble space helmet, a solid-green Alien Call Duck with glowing orb antennae riding a mini UFO, and the installed version pill at the bottom-right. The old \"by M✦Mi\" subtitle and GitHub pill have been removed. All animations stop automatically when Control Center closes or switches tabs. A matching versionless 2x PNG banner is now used at the top of README.md.",
+          "resources": {
+            "ram": "no extra (inline vector SVGs, removed MultiEffect mask layers)",
+            "cpu": "0% when closed (animations stop on hide)",
+            "disk": "+43 KB"
+          }
+        },
+        {
+          "id": "solar-workspace-style",
+          "tag": "feature",
+          "title": "Selectable Solar planet workspace style and Desktop tab rename",
+          "details": "You can now pick the Solar planet style for vertical workspaces under Control -> Desktop -> Workspaces alongside pills, numbers and pacman. The Panel settings tab has also been renamed to Desktop.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "no extra",
+            "disk": "+8 KB"
+          }
+        },
+        {
+          "id": "inf-desktop-unified-camera-fixes",
+          "tag": "fixbug",
+          "title": "Unify infinite desktop camera and fix zoom exit and spawned Kitty size",
+          "details": "Consolidated infinite desktop camera handling under the C++ hypr-inf-zoom plugin so Lua panning no longer competes with GPU zoom tweens, fixed stale content shrinkage after turning infinite desktop off, stopped zoom calls from silently re-enabling infinite desktop while inactive, and standardized spawned Kitty window sizing.",
+          "report": {
+            "where": "Infinite desktop plugin (hypr-inf-zoom), desktop.lua and WallpaperEngine",
+            "wrong": "Duplicate camera panning/dragging ran in both Lua and C++, zoom_out/zoom_in could flip infActive on while disabled, and turning infinite desktop off could leave content shrunken.",
+            "changed": "Resolved monitor/workspace targets explicitly, guarded zoom commands while inactive, ran 2 identity settle frames on disable, restored window layout before disabling zoom, and turned off overlapping Lua/QML pan handlers when the plugin is active."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.5.5",
       "date": "2026-12-19",
       "posts": [
