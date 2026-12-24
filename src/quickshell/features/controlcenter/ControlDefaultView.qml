@@ -32,6 +32,14 @@ Item {
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/night/iris.frag.qsb"
     }
 
+    // Passive pointer tracker so the starfield beams follow the cursor over tiles, dials, and scrolling lists
+    // without blocking clicks, drags, or wheel events.
+    HoverHandler {
+        id: starHover
+        acceptedButtons: Qt.NoButton
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+    }
+
     // Same surface the Edge bar uses: flat on the screen edge, rounded on the inside,
     // with concave joins where it meets the frame.
     EdgeBackground {
@@ -42,6 +50,25 @@ Item {
         edge: "right"
         color: ScreenEdges.modern ? ThemeBackend.base : Qt.rgba(ThemeBackend.base.r, ThemeBackend.base.g, ThemeBackend.base.b, 0.97)
         cornerRadius: view.radius
+    }
+
+    // GPU Starfield + nearest-star shooting beams (Precision Orbit Default backdrop)
+    StarFieldBackdrop {
+        id: starField
+        anchors.fill: parent
+        anchors.topMargin: view.joinRoom
+        anchors.bottomMargin: view.joinRoom
+        active: view.ctrl.visible && view.ctrl.introStar > 0.01
+        staticPreview: !view.ctrl.visible
+        edge: "right"
+        cornerRadius: view.radius
+        darkMode: view.ctrl.darkMode
+        liquidGlass: ThemeBackend.liquidGlass
+        accent: view.ctrl.cAccent
+        accent2: view.ctrl.cAccent2
+        pointerX: starHover.point.position.x - x
+        pointerY: starHover.point.position.y - y
+        pointerActive: starHover.hovered && view.ctrl.introStar > 0.65
     }
 
     ColumnLayout {
@@ -60,10 +87,10 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: view.ctrl.s(42)
                 Layout.maximumHeight: view.ctrl.s(42)
-                radius: Math.min(ThemeBackend.borderRadius, view.ctrl.s(17))
-                color: ThemeBackend.liquidGlass ? "transparent" : ThemeBackend.mantle
+                radius: Math.min(ThemeBackend.borderRadius, view.ctrl.s(10))
+                color: ThemeBackend.liquidGlass ? "transparent" : (view.ctrl.darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.26) : Qt.rgba(1, 1, 1, 0.36))
                 border.width: 1
-                border.color: view.ctrl.darkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.07)
+                border.color: Qt.alpha(view.ctrl.cAccent, view.ctrl.darkMode ? 0.24 : 0.28)
                 opacity: view.ctrl.introTop
                 transform: Translate { x: view.ctrl.rowSlideDistance * (1.0 - view.ctrl.introTop) }
 
@@ -73,16 +100,29 @@ Item {
                 Smart.SpringVal { id: tabPillX; target: pageBox.pad + pageBox.tabIdx * pageBox.halfW; stiffness: 420; damping: 0.56; eps: 0.3 }
                 onWidthChanged: if (width > 20 && !tabPillX.moving) tabPillX.snap(pad + tabIdx * halfW)
 
+                // Precision Orbit translucent accent wash + bottom glowing laser bar
                 Rectangle {
                     x: tabPillX.value
                     y: pageBox.pad
                     width: pageBox.halfW
                     height: pageBox.height - pageBox.pad * 2
-                    radius: Math.max(view.ctrl.s(8), pageBox.radius - pageBox.pad)
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: view.ctrl.cAccent }
-                        GradientStop { position: 1.0; color: view.ctrl.cAccent2 }
+                    radius: Math.max(view.ctrl.s(6), pageBox.radius - pageBox.pad)
+                    color: Qt.alpha(view.ctrl.cAccent, 0.14)
+                    border.width: 1
+                    border.color: Qt.alpha(view.ctrl.cAccent, 0.34)
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: view.ctrl.s(8)
+                        anchors.rightMargin: view.ctrl.s(8)
+                        anchors.bottom: parent.bottom
+                        height: 2
+                        radius: 1
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: view.ctrl.cAccent }
+                            GradientStop { position: 1.0; color: view.ctrl.cAccent2 }
+                        }
                     }
                 }
 
@@ -107,7 +147,7 @@ Item {
                                     text: modelData.ic
                                     font.family: ThemeBackend.iconFont
                                     font.pixelSize: view.ctrl.s(14)
-                                    color: cur ? view.ctrl.cOnAccent : ThemeBackend.subtext0
+                                    color: cur ? view.ctrl.cAccent : ThemeBackend.subtext0
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Text {
@@ -115,7 +155,7 @@ Item {
                                     font.family: ThemeBackend.fontFamily
                                     font.pixelSize: view.ctrl.s(12)
                                     font.bold: cur
-                                    color: cur ? view.ctrl.cOnAccent : ThemeBackend.text
+                                    color: cur ? ThemeBackend.text : ThemeBackend.subtext0
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                             }
@@ -137,9 +177,9 @@ Item {
                 Layout.preferredWidth: view.ctrl.s(42)
                 Layout.preferredHeight: view.ctrl.s(42)
                 radius: pageBox.radius
-                color: ThemeBackend.liquidGlass ? "transparent" : editMa.containsMouse ? Qt.alpha(view.ctrl.cAccent, 0.18) : ThemeBackend.mantle
+                color: ThemeBackend.liquidGlass ? "transparent" : editMa.containsMouse ? Qt.alpha(view.ctrl.cAccent, 0.16) : (view.ctrl.darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.26) : Qt.rgba(1, 1, 1, 0.36))
                 border.width: 1
-                border.color: editMa.containsMouse ? Qt.alpha(view.ctrl.cAccent, 0.42) : pageBox.border.color
+                border.color: editMa.containsMouse ? Qt.alpha(view.ctrl.cAccent, 0.62) : pageBox.border.color
                 opacity: view.ctrl.introTop
                 transform: Translate { x: view.ctrl.rowSlideDistance * (1.0 - view.ctrl.introTop) }
                 Behavior on color { ColorAnimation { duration: 150 } }

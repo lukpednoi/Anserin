@@ -29,18 +29,23 @@ Item {
     Smart.SpringVal { id: slashSp; target: (qaBtn.slashWhenOff && !qaBtn.isActive) ? 1.0 : 0.0; stiffness: 360; damping: 0.56; eps: 0.003 }
     scale: qSc.value
 
-    property color idleColor: qaMa.containsMouse ? ThemeBackend.surface1 : Qt.darker(ThemeBackend.surface0, 1.04)
+    property color idleColor: {
+        const dark = qaBtn.ctrl ? qaBtn.ctrl.darkMode : true;
+        if (qaMa.containsMouse) return dark ? Qt.rgba(28 / 255, 36 / 255, 58 / 255, 0.42) : Qt.rgba(235 / 255, 240 / 255, 250 / 255, 0.65);
+        return dark ? Qt.rgba(14 / 255, 19 / 255, 32 / 255, 0.26) : Qt.rgba(1, 1, 1, 0.36);
+    }
     Behavior on idleColor {
         enabled: qaBtn.ctrl ? qaBtn.ctrl.visible : false
         ColorAnimation { duration: 150 }
     }
-    readonly property color tileBgColor: qaBtn.isActive ? qaBtn.activeColor : qaBtn.idleColor
+    readonly property color activeFillColor: Qt.rgba(qaBtn.activeColor.r, qaBtn.activeColor.g, qaBtn.activeColor.b, 0.16)
+    readonly property color tileBgColor: qaBtn.isActive ? qaBtn.activeFillColor : qaBtn.idleColor
 
     property real sweep: 1
     property color sweptFrom: "transparent"
     onIsActiveChanged: {
         if (!ctrl || !ctrl.visible) return;
-        sweptFrom = isActive ? idleColor : activeColor;
+        sweptFrom = isActive ? idleColor : activeFillColor;
         sweepAnim.restart();
     }
     NumberAnimation { id: sweepAnim; target: qaBtn; property: "sweep"; from: 0; to: 1; duration: 560; easing.type: Easing.InOutCubic }
@@ -48,12 +53,12 @@ Item {
     Rectangle {
         id: qaRect
         anchors.fill: parent
-        radius: Math.min(ThemeBackend.borderRadius, qaBtn.ctrl.s(16))
-        color: qaBtn.isActive ? qaBtn.activeColor : (qaGlass.active ? "transparent" : qaBtn.idleColor)
-        border.width: 1
+        radius: Math.min(ThemeBackend.borderRadius, qaBtn.ctrl.s(10))
+        color: qaBtn.isActive ? qaBtn.activeFillColor : (qaGlass.active ? "transparent" : qaBtn.idleColor)
+        border.width: qaBtn.isActive ? 1.2 : 1
         border.color: qaBtn.isActive
-            ? Qt.rgba(qaBtn.activeColor.r, qaBtn.activeColor.g, qaBtn.activeColor.b, 0.55)
-            : (qaBtn.ctrl.darkMode ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.07))
+            ? Qt.rgba(qaBtn.activeColor.r, qaBtn.activeColor.g, qaBtn.activeColor.b, 0.68)
+            : Qt.rgba(qaBtn.activeColor.r, qaBtn.activeColor.g, qaBtn.activeColor.b, (qaBtn.ctrl && qaBtn.ctrl.darkMode) ? 0.18 : 0.22)
         clip: true
 
         GlassFill {
@@ -75,9 +80,20 @@ Item {
         }
     }
 
-    readonly property color activeInk: {
-        const c = qaBtn.activeColor;
-        return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) > 0.52 ? "#0b0e14" : "#ffffff";
+    readonly property color activeInk: ThemeBackend.text
+
+    // Precision Orbit glowing top-right status dot when tile is ON
+    Rectangle {
+        visible: qaBtn.isActive
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: qaBtn.ctrl.s(7)
+        anchors.rightMargin: qaBtn.ctrl.s(7)
+        width: qaBtn.ctrl.s(5)
+        height: width
+        radius: width * 0.5
+        color: qaBtn.activeColor
+        z: 6
     }
 
     Item {

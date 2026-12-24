@@ -74,6 +74,7 @@ singleton Updates 1.0 services/system/Updates.qml
 singleton TimerState 1.0 services/system/TimerState.qml
 singleton PanelLayout 1.0 features/panel/PanelLayout.qml
 singleton Night 1.0 features/night/Night.qml
+singleton StarFieldConfig 1.0 features/panel/StarFieldConfig.qml
 PanelEditor 1.0 features/panel/PanelEditor.qml
 WorkspaceCapsule 1.0 features/panel/WorkspaceCapsule.qml
 
