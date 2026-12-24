@@ -641,8 +641,11 @@ ShellRoot {
                             pressPoint = lastPoint = Qt.point(mouse.x, mouse.y);
                             panning = false;
                             drew = false;
-                            panAllowed = mouse.button === Qt.LeftButton && TerminalAppearance.infiniteActive;
-                            drawAllowed = mouse.button === Qt.RightButton && TerminalAppearance.infiniteActive;
+                            // When the native C++ inf-zoom plugin is active, it owns canvas pan/drag and right-drag spawn;
+                            // keep only normal right-click menu on the empty desktop at 100%.
+                            const useNativeZoom = !TerminalAppearance.infMaintenance;
+                            panAllowed = !useNativeZoom && mouse.button === Qt.LeftButton && TerminalAppearance.infiniteActive;
+                            drawAllowed = !useNativeZoom && mouse.button === Qt.RightButton && TerminalAppearance.infiniteActive;
                         }
                         onPositionChanged: mouse => {
                             if (drawAllowed && (pressedButtons & Qt.RightButton)) {

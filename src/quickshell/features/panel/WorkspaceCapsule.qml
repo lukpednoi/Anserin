@@ -25,10 +25,13 @@ PanelWindow {
 
     function s(v) { return Scaler.s(v); }
 
-    // just wide enough for the dots, which sit 2 px inside the screen frame
-    readonly property real stripW: ScreenEdges.thickness + s(2 + 18 + 12)
+    readonly property var _wsBar: Config.getSetting("bar", {})
+    readonly property var _wsSide: Config.getSetting("sideBar", {})
+    readonly property bool isSolar: ((_wsSide && _wsSide.workspacesStyle) || (_wsBar && (_wsBar.sideWorkspacesStyle || _wsBar.workspacesStyle)) || "pills") === "solar"
+    // just wide enough for the dots, which sit 2 px inside the screen frame (roomier for Solar planet rings + panel expand click)
+    readonly property real stripW: ScreenEdges.thickness + s(2 + (isSolar ? 28 : 18) + 12)
     readonly property real joinH: s(40)                  // room for the concave joins above and below
-    readonly property real capsuleH: slot.height + s(28)
+    readonly property real capsuleH: slot.height + s(isSolar ? 44 : 28)
     // the panel's size on the screen: it starts inside the frame and is 717 wide (BlankPanel)
     readonly property real fullW: ScreenEdges.thickness + s(717)
     // As big as the panel from the start, so it never resizes (a resize stretches the picture for a moment);
@@ -91,8 +94,10 @@ PanelWindow {
 
         // a click around the dots opens the full panel (the dots above take their own clicks)
         MouseArea {
+            id: expandMa
             anchors.fill: body
             enabled: !win.big
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 Sounds.playSfx("reusables/switch/sfx.wav");
