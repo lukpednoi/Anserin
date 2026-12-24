@@ -70,25 +70,20 @@ Column {
     SCard {
         app: page.app
         title: "Desktop & Appearance"; icon: "󰆍"
-        Rectangle {
-            width: parent.width; height: 90; radius: 14
-            color: page.termBgIdx === 0 ? "#11141c" : Qt.rgba(0.07, 0.09, 0.13, page.termBgIdx === 2 ? 0.35 : (0.55 + page.termBlurFrac * 0.35))
-            border.width: page.termBorderIdx === 3 ? 0 : 1.6
-            border.color: page.termBorderIdx === 0 ? "#ffffff" : (page.termBorderIdx === 2 ? page.app.cAccent : Qt.rgba(1, 1, 1, 0.22))
-            Column {
-                anchors.fill: parent; anchors.margins: 12; spacing: 4
-                Row { spacing: 6
-                    Text { text: page.termPromptIdx === 1 ? "⬢" : "❯"; font.pixelSize: 12; color: page.app.cAccent }
-                    Text { text: (page.app.profileName || "user") + "@" + (SystemInfo.hostname || "linux"); font.family: "monospace"; font.pixelSize: 11; font.bold: true; color: page.app.cAccent }
-                    Text { text: "~/Anserin"; font.family: "monospace"; font.pixelSize: 11; color: page.app.cAccent2 } }
-                Text { visible: page.autoFastfetch && !page.ffHideLogo; text: "OS: " + (SystemInfo.osName || "") + ", " + (SystemInfo.kernelVersion || ""); font.family: "monospace"; font.pixelSize: 10; color: page.app.cSub }
-                Text { text: "Shell: " + (SystemInfo.shell || "") + ", Desktop: " + (SystemInfo.desktopEnv || ""); font.family: "monospace"; font.pixelSize: 10; color: page.app.cText }
-            }
+        TerminalPreview {
+            width: parent.width
+            app: page.app
+            active: page.visible
+            backgroundMode: page.termBgs[page.termBgIdx]
+            blurFrac: page.termBlurFrac
+            promptMode: page.termPrompts[page.termPromptIdx]
+            borderMode: page.termBorders[page.termBorderIdx]
+            workspaceAxis: page.termWss[page.termWsIdx]
         }
         SChoice { app: page.app; width: parent.width; icon: "󰆍"; title: "Background"; options: ["Default", "Blur", "Clear"]; currentIndex: page.termBgIdx; onPicked: (i) => { TerminalAppearance.setOption("background", page.termBgs[i]); page.app.sfx.playSwitch(); } }
         SSlider { app: page.app; visible: page.termBgIdx === 1; icon: "󰂚"; title: "Blur size"; value: page.termBlurFrac; valueText: String(Math.round(1 + page.termBlurFrac * 19)); onMoved: (v) => page.termBlurFrac = v }
         TileGrid {
-            SChoice { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰘳"; title: "Prompt"; options: ["Default", "Hex"]; currentIndex: page.termPromptIdx; onPicked: (i) => { TerminalAppearance.setOption("prompt", page.termPrompts[i]); page.app.sfx.playSwitch(); } }
+            SChoice { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰘳"; title: "Prompt"; options: ["Default", "Path"]; currentIndex: page.termPromptIdx; onPicked: (i) => { TerminalAppearance.setOption("prompt", page.termPrompts[i]); page.app.sfx.playSwitch(); } }
             SChoice { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰹑"; title: "Workspace"; options: ["Vertical", "Horizontal"]; currentIndex: page.termWsIdx; onPicked: (i) => { TerminalAppearance.setOption("workspace", page.termWss[i]); page.app.sfx.playSwitch(); } }
         }
         SChoice { app: page.app; width: parent.width; icon: "󰖯"; title: "Border"; options: ["White", "Default", "Theme", "None"]; currentIndex: page.termBorderIdx; onPicked: (i) => { TerminalAppearance.setOption("border", page.termBorders[i]); page.app.sfx.playSwitch(); } }
@@ -189,6 +184,12 @@ Column {
     SCard {
         app: page.app
         title: "Fastfetch"; icon: "󰒓"
+        FastfetchPreview {
+            width: parent.width
+            app: page.app
+            active: page.visible
+            ffSettings: page.ff
+        }
         TileGrid {
             SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰆍"; title: "Auto Fastfetch"; geoShape: "star5"; checked: page.autoFastfetch; onToggled: (v) => { TerminalAppearance.setFastfetchOption("auto", v); page.app.sfx.playToggle(v); } }
             SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰈉"; title: "Hide ASCII / Pic"; geoShape: "cookie6"; checked: page.ffHideLogo; onToggled: (v) => { TerminalAppearance.setFastfetchOption("hideLogo", v); page.app.sfx.playToggle(v); } }

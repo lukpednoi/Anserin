@@ -81,12 +81,18 @@ Column {
     readonly property int netStyleIdx: Math.max(0, netStyles.indexOf(bs.wifiStyle || "button"))
 
     // Real module face preview stand-ins (as original PanelPage)
+    readonly property int wsPreviewCount: Math.max(2, Math.min(5, Math.round(wsCount)))
+    readonly property var wsPreviewIndices: {
+        const arr = [];
+        for (let i = 0; i < wsPreviewCount; i++) arr.push(i);
+        return arr;
+    }
     readonly property var wsPreview: ({
         "s": function(v) { return Scaler.s(v); },
-        "workspaceCount": 3, "shownIndices": [0, 1, 2],
-        "isShown": function(idx) { return idx >= 0 && idx < 3; },
-        "activeIndex": 1, "isCompact": false,
-        "isOccupied": function(idx) { return idx === 0 || idx === 1 || idx === 2; },
+        "workspaceCount": wsPreviewCount, "shownIndices": wsPreviewIndices,
+        "isShown": function(idx) { return idx >= 0 && idx < wsPreviewCount; },
+        "activeIndex": Math.min(1, wsPreviewCount - 1), "isCompact": false,
+        "isOccupied": function(idx) { return idx >= 0 && idx < wsPreviewCount; },
         "focusWorkspace": function(idx) {},
         "barWindow": { "startupCascadeFinished": true },
         "moduleActive": page.visible
@@ -146,11 +152,12 @@ Column {
         app: page.app
         title: "Workspaces"; icon: "󰮯"
         ModuleStyleCards {
+            app: page.app
             night: page.app ? page.app.night : false
             width: parent.width
             styles: BarModuleRegistry.variantList("workspaces")
             current: page.wsStyles[page.wsStyleIdx]
-            previewHeight: 160
+            previewHeight: 150
             active: page.visible
             faceFor: function(id) { return BarModuleRegistry.variantFaceFile("workspaces", id, true); }
             widgetFor: function(id) { return page.wsPreview; }
@@ -225,6 +232,18 @@ Column {
     SCard {
         app: page.app
         title: "Time & Date"; icon: "󰥔"
+        ModuleStyleCards {
+            app: page.app
+            night: page.app ? page.app.night : false
+            width: parent.width
+            styles: BarModuleRegistry.variantList("timedate")
+            current: page.timeStyles[page.timeStyleIdx]
+            previewHeight: 88
+            active: page.visible
+            faceFor: function(id) { return BarModuleRegistry.variantFaceFile("timedate", id, false); }
+            widgetFor: function(id) { return page.timePreview; }
+            onPicked: (id) => { page.writeBar({ timeStyle: id }, ["sideTimeStyle"]); page.app.sfx.playSwitch(); }
+        }
         SToggle { app: page.app; width: parent.width; icon: "󰃭"; title: "Show Date"; geoShape: "star6"; checked: page.showDate; onToggled: (v) => { page.writeBar({ timeShowDate: v }, ["showDate", "sideTimeShowDate"]); page.app.sfx.playToggle(v); } }
         SChoice {
             app: page.app
@@ -232,36 +251,26 @@ Column {
             options: ["HH", "MM", "SS", "AP"]; selectedList: page.timeFmtParts
             onMultiToggled: (lab) => { page.toggleTimePart(lab); page.app.sfx.playClick(); }
         }
-        ModuleStyleCards {
-            night: page.app ? page.app.night : false
-            width: parent.width
-            styles: BarModuleRegistry.variantList("timedate")
-            current: page.timeStyles[page.timeStyleIdx]
-            previewHeight: 72
-            active: page.visible
-            faceFor: function(id) { return BarModuleRegistry.variantFaceFile("timedate", id, false); }
-            widgetFor: function(id) { return page.timePreview; }
-            onPicked: (id) => { page.writeBar({ timeStyle: id }, ["sideTimeStyle"]); page.app.sfx.playSwitch(); }
-        }
     }
 
     SCard {
         app: page.app
         title: "Network"; icon: "󰤨"
-        TileGrid {
-            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰤨"; title: "Show Icon"; geoShape: "octagon"; checked: page.wifiShowIcon; onToggled: (v) => { if (!v && !page.wifiShowName) return; page.writeBar({ wifiShowIcon: v }); page.app.sfx.playToggle(v); } }
-            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰤥"; title: "Show Name"; geoShape: "teardrop"; checked: page.wifiShowName; onToggled: (v) => { if (!v && !page.wifiShowIcon) return; page.writeBar({ wifiShowName: v }); page.app.sfx.playToggle(v); } }
-        }
         ModuleStyleCards {
+            app: page.app
             night: page.app ? page.app.night : false
             width: parent.width
             styles: BarModuleRegistry.variantList("wifi")
             current: page.netStyles[page.netStyleIdx]
-            previewHeight: 140
+            previewHeight: 104
             active: page.visible
             faceFor: function(id) { return Qt.resolvedUrl("../../../bar/faces/wifi/SideWifiFace.qml"); }
             widgetFor: function(id) { return page.wifiMock(id); }
             onPicked: (id) => { page.writeBar({ wifiStyle: id }); page.app.sfx.playSwitch(); }
+        }
+        TileGrid {
+            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰤨"; title: "Show Icon"; geoShape: "octagon"; checked: page.wifiShowIcon; onToggled: (v) => { if (!v && !page.wifiShowName) return; page.writeBar({ wifiShowIcon: v }); page.app.sfx.playToggle(v); } }
+            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰤥"; title: "Show Name"; geoShape: "teardrop"; checked: page.wifiShowName; onToggled: (v) => { if (!v && !page.wifiShowIcon) return; page.writeBar({ wifiShowName: v }); page.app.sfx.playToggle(v); } }
         }
     }
 }
