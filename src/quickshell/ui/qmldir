@@ -42,6 +42,7 @@ SettingsRow 1.0 guide/SettingsRow.qml
 PreviewStrip 1.0 guide/PreviewStrip.qml
 
 WallpaperBlur 1.0 display/WallpaperBlur.qml
+StarFieldBackdrop 1.0 display/StarFieldBackdrop.qml
 ScreenFrame 1.0 display/ScreenFrame.qml
 LiquidGlass 1.0 display/LiquidGlass.qml
 

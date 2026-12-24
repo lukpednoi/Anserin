@@ -21,6 +21,8 @@ PanelWindow {   // perf-guard: allow. A full-screen editor with the keyboard to 
     property string side: Night.editPanel
     readonly property var looks: Night.looks[side]
     readonly property int at: indexIn(side)
+    readonly property string currentLookId: win.looks[win.at] ? win.looks[win.at].id : "default"
+    readonly property bool isDefaultLook: win.currentLookId === "default"
     readonly property int rowH: 64
     readonly property int rows: Math.max(Night.looks.hub.length, Night.looks.control.length)
     property bool colorMode: false
@@ -86,8 +88,8 @@ PanelWindow {   // perf-guard: allow. A full-screen editor with the keyboard to 
         NumberAnimation { target: win; property: "shown"; to: 0; duration: 200; easing.type: Easing.InCubic }
         ScriptAction { script: Night.endEdit() }
     }
-    function done() { Night.previewHex = ""; if (!fadeOut.running) { fadeIn.stop(); fadeOut.start(); } }
-    Component.onDestruction: Night.previewHex = ""
+    function done() { Night.previewHex = ""; StarFieldConfig.clearPreview(); if (!fadeOut.running) { fadeIn.stop(); fadeOut.start(); } }
+    Component.onDestruction: { Night.previewHex = ""; StarFieldConfig.clearPreview(); }
 
     Item {
         id: root
@@ -174,7 +176,7 @@ PanelWindow {   // perf-guard: allow. A full-screen editor with the keyboard to 
             id: card
             x: root.x0; y: root.mid - height / 2
             width: 340
-            height: 14 + 48 + 14 + (win.colorMode ? colorPicker.implicitHeight + 14 : list.height + 6)
+            height: 14 + 48 + 14 + (win.colorMode ? (win.isDefaultLook ? starPicker.implicitHeight : colorPicker.implicitHeight) + 14 : list.height + 6)
             radius: 28
             color: "#161c21"
             Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Night.out } }
@@ -232,7 +234,12 @@ PanelWindow {   // perf-guard: allow. A full-screen editor with the keyboard to 
             }
             NightColorPicker {
                 id: colorPicker
-                visible: win.colorMode
+                visible: win.colorMode && !win.isDefaultLook
+                x: 16; y: 76; width: parent.width - 32
+            }
+            StarFieldPicker {
+                id: starPicker
+                visible: win.colorMode && win.isDefaultLook
                 x: 16; y: 76; width: parent.width - 32
             }
         }

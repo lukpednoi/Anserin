@@ -31,6 +31,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredWidth: 1
+            tag: "BRT"
             active: overviewTab.ctrl.levelsActive
             icon: overviewTab.ctrl.briLevel > 66 ? "󰃠" : (overviewTab.ctrl.briLevel > 33 ? "󰃟" : "󰃞")
             mutedIcon: "󰃞"
@@ -50,6 +51,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredWidth: 1
+            tag: "VOL"
             active: overviewTab.ctrl.levelsActive
             icon: overviewTab.ctrl.volLevel > 50 ? "󰕾" : "󰖀"
             mutedIcon: "󰖁"
@@ -70,6 +72,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredWidth: 1
+            tag: "MIC"
             active: overviewTab.ctrl.levelsActive
             icon: "󰍬"
             mutedIcon: "󰍭"
@@ -186,18 +189,32 @@ ColumnLayout {
         }
     }
 
-    // ---- layer 4: Original NotificationBox ----
-    NotificationBox {
-        id: notifBox
+    // ---- layer 4: Original NotificationBox (Precision Orbit translucent frame) ----
+    Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        cornerRadius: overviewTab.ctrl.boxRadius
-        cardRadius: overviewTab.ctrl.cardRadius
-        baseColor: ThemeBackend.mantle
-        borderColor: overviewTab.ctrl.darkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.07)
-        borderWidth: 1
-        rootContext: overviewTab.ctrl
         opacity: overviewTab.ctrl.introNotifs
         transform: Translate { x: overviewTab.ctrl.rowSlideDistance * (1.0 - overviewTab.ctrl.introNotifs) }
+
+        NotificationBox {
+            id: notifBox
+            anchors.fill: parent
+            cornerRadius: Math.min(ThemeBackend.borderRadius, overviewTab.ctrl.s(10))
+            cardRadius: Math.min(ThemeBackend.borderRadius, overviewTab.ctrl.s(8))
+            baseColor: ThemeBackend.liquidGlass ? "transparent" : (overviewTab.ctrl.darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.24) : Qt.rgba(1, 1, 1, 0.36))
+            borderColor: Qt.alpha(overviewTab.ctrl.cAccent, overviewTab.ctrl.darkMode ? 0.22 : 0.26)
+            borderWidth: 1
+            rootContext: overviewTab.ctrl
+        }
+        Text {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.topMargin: overviewTab.ctrl.s(5)
+            anchors.rightMargin: overviewTab.ctrl.s(8)
+            text: "+"
+            font.family: "JetBrains Mono"
+            font.pixelSize: Math.round(overviewTab.ctrl.s(11))
+            color: Qt.alpha(overviewTab.ctrl.cAccent, 0.48)
+        }
     }
 }

@@ -19,11 +19,11 @@ Item {
     readonly property bool themeDark: (0.2126 * ThemeBackend.base.r + 0.7152 * ThemeBackend.base.g + 0.0722 * ThemeBackend.base.b) < 0.5
     readonly property bool darkMode: night || themeDark
     readonly property bool liquidGlass: !night && ThemeBackend.liquidGlass
-    readonly property real cornerRadius: Math.max(12, Math.min(24, ThemeBackend.borderRadius + 8))
+    readonly property real cornerRadius: night ? Math.max(12, Math.min(24, ThemeBackend.borderRadius + 8)) : Math.max(8, Math.min(12, ThemeBackend.borderRadius))
     readonly property color cBase: night ? Night.ink : ThemeBackend.base
-    readonly property color cCard: night ? Qt.rgba(1, 1, 1, 0.04) : ThemeBackend.mantle
-    readonly property color cTile: night ? Qt.rgba(1, 1, 1, 0.05) : ThemeBackend.surface0
-    readonly property color cTileHov: night ? Qt.rgba(1, 1, 1, 0.10) : ThemeBackend.surface1
+    readonly property color cCard: night ? Qt.rgba(1, 1, 1, 0.04) : (themeDark ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.28) : Qt.rgba(1, 1, 1, 0.42))
+    readonly property color cTile: night ? Qt.rgba(1, 1, 1, 0.05) : (themeDark ? Qt.rgba(14 / 255, 19 / 255, 32 / 255, 0.30) : Qt.rgba(1, 1, 1, 0.46))
+    readonly property color cTileHov: night ? Qt.rgba(1, 1, 1, 0.10) : (themeDark ? Qt.rgba(28 / 255, 36 / 255, 58 / 255, 0.44) : Qt.rgba(235 / 255, 240 / 255, 250 / 255, 0.68))
     readonly property color cAccent: night ? Night.accent : ThemeBackend.mauve
     readonly property color cAccent2: night ? Night.pale : ThemeBackend.peach
     readonly property color cText: night ? Night.text : ThemeBackend.text
