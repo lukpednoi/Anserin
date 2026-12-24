@@ -113,48 +113,14 @@ Column {
         }
     }
 
-    // ---- Profile Account ----
-    SCard {
+    // ---- Profile Account (A2: Centered Minimal Studio) ----
+    ProfileAccountCard {
         app: page.app
-        title: "Profile Account"; icon: "󰀄"; statusText: "ACTIVE"
-        Rectangle {
-            width: parent.width; height: 64; radius: 14
-            color: page.app.night ? "transparent" : page.app.cTile
-            border.width: page.app.night ? 0 : 1; border.color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.36)
-            Row {
-                anchors.left: parent.left; anchors.leftMargin: page.app.night ? 0 : 11; anchors.verticalCenter: parent.verticalCenter; spacing: 12
-                Rectangle {
-                    width: 44; height: 44; radius: 12
-                    color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.16)
-                    border.width: 1.2; border.color: page.app.cAccent; clip: true
-                    Image { anchors.fill: parent; visible: page.avatarUrl !== ""; source: page.avatarUrl; cache: false; fillMode: Image.PreserveAspectCrop }
-                    Text { visible: page.avatarUrl === ""; anchors.centerIn: parent; text: "󰀄"; font.family: page.app.iconFont; font.pixelSize: 20; color: page.app.cAccent }
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Row {
-                        spacing: 6
-                        Text { text: page.app.profileName; font.family: page.app.uiFont; font.pixelSize: page.app.fz(13); font.weight: Font.DemiBold; color: page.app.cText }
-                        Rectangle {
-                            visible: !page.app.night
-                            anchors.verticalCenter: parent.verticalCenter; height: 16; width: 44; radius: 8
-                            color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.22)
-                            Text { anchors.centerIn: parent; text: "Active"; font.family: page.app.uiFont; font.pixelSize: page.app.fz(9); font.bold: true; color: page.app.cAccent }
-                        }
-                    }
-                    Text { text: "Local Account"; font.family: page.app.uiFont; font.pixelSize: page.app.fz(10); color: page.app.cSub }
-                }
-            }
-            Rectangle {
-                anchors.right: parent.right; anchors.rightMargin: page.app.night ? 0 : 11; anchors.verticalCenter: parent.verticalCenter
-                height: page.app.night ? 38 : 30; width: page.app.night ? 74 : 64; radius: height / 2
-                color: page.app.night ? (selH.hovered ? page.app.cText : page.app.cTileHov) : selH.hovered ? page.app.cTileHov : Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.18)
-                border.width: page.app.night ? 0 : 1; border.color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.40)
-                Text { anchors.centerIn: parent; text: "Select"; font.family: page.app.uiFont; font.pixelSize: page.app.night ? 14 : 11; font.bold: !page.app.night; color: page.app.night ? (selH.hovered ? page.app.cBase : page.app.cText) : page.app.cAccent }
-                HoverHandler { id: selH }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { page.app.sfx.playClick(); imagePicker.openPicker(page.avatarPath); } }
-            }
-        }
+        active: page.visible
+        avatarUrl: page.avatarUrl
+        hasCustomAvatar: Boolean(page.gs.avatarPath && page.gs.avatarPath !== "")
+        onPickRequested: imagePicker.openPicker(page.avatarPath)
+        onResetRequested: page.saveGeneral({ avatarPath: "" })
     }
 
     // ---- Sound Effects ----
