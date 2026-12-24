@@ -1,11 +1,6 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-dark.svg" />
-    <img src="docs/readme/logo-light.svg" width="96" alt="Anserin Shell logo" />
-  </picture>
+  <img src="docs/readme/welcome-banner.png" width="100%" alt="Anserin shell" />
 </p>
-
-<h1 align="center">Anserin Shell</h1>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-v0.3.2-4dabf7" alt="version v0.3.2" />
