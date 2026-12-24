@@ -1,14 +1,9 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-dark.svg" />
-    <img src="docs/readme/logo-light.svg" width="96" alt="Anserin Shell logo" />
-  </picture>
+  <img src="docs/readme/welcome-banner.png" width="100%" alt="Anserin shell" />
 </p>
 
-<h1 align="center">Anserin Shell</h1>
-
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.3.2-4dabf7" alt="version v0.3.2" />
+  <img src="https://img.shields.io/badge/version-v0.5.5-4dabf7" alt="version v0.5.5" />
   <img src="https://img.shields.io/badge/Hyprland-0.56%2B-38bdf8" alt="Hyprland 0.56+" />
   <img src="https://img.shields.io/badge/Quickshell-Qt%206-51cf66" alt="Quickshell Qt 6" />
   <img src="https://img.shields.io/badge/Arch%20Linux-supported-1793d1" alt="Arch Linux supported" />
