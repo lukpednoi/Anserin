@@ -108,8 +108,18 @@ if close_keys then
                 if pointer_over_claude_panel() then
                     hl.dispatch(hl.dsp.exec_cmd("anserin ipc call claude close"))
                 else
+                    -- In inf desktop zoomMode, close ONLY the window visually under the mouse (never a stale or wrong window).
+                    local target_win = nil
+                    if hl.plugin and hl.plugin.anserin and hl.plugin.anserin.infzoom then
+                        local okz, zmode = pcall(hl.plugin.anserin.infzoom, "is_zoom_mode")
+                        if okz and zmode then
+                            local okw, hit, addr, pid = pcall(hl.plugin.anserin.infzoom, "window_under_cursor")
+                            if not (okw and hit and addr and addr ~= "") then return end
+                            target_win = { address = addr, pid = pid }
+                        end
+                    end
                     -- Remember the window, close it; its close event starts the app quit check.
-                    local win = hl.get_active_window and hl.get_active_window() or nil
+                    local win = target_win or (hl.get_active_window and hl.get_active_window() or nil)
                     if not (_G._anserinCloseAndQuit and _G._anserinCloseAndQuit(win)) then
                         hl.dispatch(hl.dsp.window.close())
                     end

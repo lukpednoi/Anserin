@@ -16,8 +16,10 @@
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/render/pass/BorderPassElement.hpp>
 #include <hyprland/src/render/pass/RectPassElement.hpp>
 #include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
+#include <hyprland/src/render/pass/ShadowPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
 #include <hyprland/src/workspace/HLWorkspace.hpp>
@@ -25,6 +27,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <dlfcn.h>
 #include <format>
 #include <linux/input-event-codes.h>
 #include <lua.hpp>
@@ -42,11 +45,15 @@ using TOriginShouldRenderWin = bool (*)(void*, PHLWINDOW, PHLMONITOR, PHLWORKSPA
 using TOriginShouldBlur0     = bool (*)(const void*);
 using TOriginShouldBlur1     = bool (*)(const void*, const Render::SWindowRenderPresentation&);
 using TOriginVisibleRegion   = CRegion (*)(CSurfacePassElement*, Render::CRenderContext&, bool&);
+using TOriginDrawBorder      = void (*)(void*, Render::CRenderContext&, WP<CBorderPassElement>, const CRegion&);
+using TOriginDrawShadow      = void (*)(void*, Render::CRenderContext&, WP<CShadowPassElement>, const CRegion&);
 
 CFunctionHook*             g_hookShouldRenderWin = nullptr;
 CFunctionHook*             g_hookShouldBlur0     = nullptr;
 CFunctionHook*             g_hookShouldBlur1     = nullptr;
 CFunctionHook*             g_hookVisibleRegion   = nullptr;
+CFunctionHook*             g_hookDrawBorder      = nullptr;
+CFunctionHook*             g_hookDrawShadow      = nullptr;
 SP<IPC::Socket1::SCommand> g_hyprctlCmd;
 
 std::vector<CHyprSignalListener>      g_listeners;
@@ -377,8 +384,8 @@ void onRenderStage(const Event::SRenderStageEvent& ev) {
         return;
     auto  mon = ev.monitor;
     auto* c   = findCam(mon, mon->m_activeWorkspace);
-    // Only touch rendering while in canvas zoomMode or during the 2 landing settle frames (0% idle overhead at 1:1).
-    if (!c || !c->infActive || (!c->zoomMode && c->settleFrames <= 0))
+    // Only touch rendering while in canvas zoomMode or during the 2 landing/exit settle frames (0% idle overhead at 1:1).
+    if (!c || ((!c->infActive || !c->zoomMode) && c->settleFrames <= 0))
         return;
 
     // RENDER_POST has no live CRenderContext, and runs AFTER damage is cleared for the committed frame.
@@ -497,7 +504,7 @@ bool hkShouldBlur1(const void* thisptr, const Render::SWindowRenderPresentation&
 CRegion hkVisibleRegion(CSurfacePassElement* self, Render::CRenderContext& ctx, bool& cancel) {
     if (self && self->m_data.pWindow) {
         auto mon = self->m_data.pMonitor.lock();
-        if (mon && self->m_data.pWindow->m_workspace) {
+        if (mon && self->m_data.pWindow->m_workspace && !ctx.m_renderingSnapshot) {
             if (auto* c = findCam(mon, self->m_data.pWindow->m_workspace); c && c->infActive && c->zoomMode && camTransformed(*c, mon)) {
                 cancel             = false;
                 const double s     = mon->m_scale > 0.f ? static_cast<double>(mon->m_scale) : 1.0;
@@ -520,6 +527,92 @@ CRegion hkVisibleRegion(CSurfacePassElement* self, Render::CRenderContext& ctx, 
         }
     }
     return reinterpret_cast<TOriginVisibleRegion>(g_hookVisibleRegion->m_original)(self, ctx, cancel);
+}
+
+void hkDrawBorder(void* thisptr, Render::CRenderContext& ctx, WP<CBorderPassElement> el, const CRegion& dmg) {
+    // Pass elements are owned by CUniquePointer in CRenderPass; never call el.lock().
+    auto* elSp = el ? el.get() : nullptr;
+    auto  mon  = ctx.m_data.pMonitor.lock();
+    auto  w    = elSp ? elSp->m_data.window.lock() : nullptr;
+    if (!mon && w)
+        mon = w->m_monitor.lock();
+    auto ws = w ? w->m_workspace : (mon ? mon->m_activeWorkspace : nullptr);
+
+    if (elSp && mon && ws && !ctx.m_renderingSnapshot && ctx.m_data.renderModif.enabled && !ctx.m_data.renderModif.modifs.empty()) {
+        if (auto* c = findCam(mon, ws); c && c->infActive && c->zoomMode && camTransformed(*c, mon)) {
+            const double s = mon->m_scale > 0.f ? static_cast<double>(mon->m_scale) : 1.0;
+            const double z = std::max(0.01, c->camZ);
+
+            // Save context & element state before drawing in pre-transformed monitor pixel coordinates.
+            // Disabling renderModif for this call keeps combinedScale() == 1.0 so the border stays a
+            // rock-solid integer physical pixel width instead of flickering between 2 -> 1 -> 0 px as
+            // roundf(roundf(borderSize * m_scale) * camZ) crosses rounding thresholds while zooming.
+            const auto    savedModif        = ctx.m_data.renderModif;
+            const bool    savedTransformDmg = ctx.m_data.transformDamage;
+            const CRegion savedDamage       = ctx.m_data.damage;
+            const CBox    savedBox          = elSp->m_data.box;
+            const int     savedRound        = elSp->m_data.round;
+            const int     savedOuterRound   = elSp->m_data.outerRound;
+
+            CBox txBox = savedBox;
+            ctx.m_data.renderModif.applyToBox(txBox);
+            const double rx0 = std::round(txBox.x);
+            const double ry0 = std::round(txBox.y);
+            const double rx1 = std::round(txBox.x + txBox.width);
+            const double ry1 = std::round(txBox.y + txBox.height);
+            elSp->m_data.box = CBox{rx0, ry0, std::max(0.0, rx1 - rx0), std::max(0.0, ry1 - ry0)};
+
+            if (savedRound > 0)
+                elSp->m_data.round = std::max(1, static_cast<int>(std::lround(savedRound * z)));
+            if (savedOuterRound >= 0)
+                elSp->m_data.outerRound = std::max(0, static_cast<int>(std::lround(savedOuterRound * z)));
+
+            const CRegion fullMonDmg{CBox{
+                0.0,
+                0.0,
+                std::ceil(mon->m_size.x * s) + 4.0,
+                std::ceil(mon->m_size.y * s) + 4.0,
+            }};
+            ctx.m_data.renderModif.enabled = false;
+            ctx.m_data.transformDamage     = false;
+            ctx.m_data.damage              = fullMonDmg;
+
+            reinterpret_cast<TOriginDrawBorder>(g_hookDrawBorder->m_original)(thisptr, ctx, el, fullMonDmg);
+
+            ctx.m_data.renderModif     = savedModif;
+            ctx.m_data.transformDamage = savedTransformDmg;
+            ctx.m_data.damage          = savedDamage;
+            elSp->m_data.box           = savedBox;
+            elSp->m_data.round         = savedRound;
+            elSp->m_data.outerRound    = savedOuterRound;
+            return;
+        }
+    }
+    reinterpret_cast<TOriginDrawBorder>(g_hookDrawBorder->m_original)(thisptr, ctx, el, dmg);
+}
+
+void hkDrawShadow(void* thisptr, Render::CRenderContext& ctx, WP<CShadowPassElement> el, const CRegion& dmg) {
+    auto mon = ctx.m_data.pMonitor.lock();
+    if (mon && mon->m_activeWorkspace && !ctx.m_renderingSnapshot && ctx.m_data.renderModif.enabled && !ctx.m_data.renderModif.modifs.empty()) {
+        if (auto* c = findCam(mon, mon->m_activeWorkspace); c && c->infActive && c->zoomMode && camTransformed(*c, mon)) {
+            const double  s     = mon->m_scale > 0.f ? static_cast<double>(mon->m_scale) : 1.0;
+            const double  z     = std::max(0.01, c->camZ);
+            const double  halfW = (mon->m_size.x * 0.5) / z;
+            const double  halfH = (mon->m_size.y * 0.5) / z;
+            const CRegion saved = ctx.m_data.damage;
+            const CRegion fullWorldDmg{CBox{
+                std::floor((c->camTargetX - halfW) * s) - 4.0,
+                std::floor((c->camTargetY - halfH) * s) - 4.0,
+                std::ceil((halfW * 2.0) * s) + 8.0,
+                std::ceil((halfH * 2.0) * s) + 8.0,
+            }};
+            ctx.m_data.damage = fullWorldDmg;
+            reinterpret_cast<TOriginDrawShadow>(g_hookDrawShadow->m_original)(thisptr, ctx, el, fullWorldDmg);
+            ctx.m_data.damage = saved;
+            return;
+        }
+    }
+    reinterpret_cast<TOriginDrawShadow>(g_hookDrawShadow->m_original)(thisptr, ctx, el, dmg);
 }
 
 bool hkShouldRenderWindowInScene(void* thisptr, PHLWINDOW pWindow, PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace, Render::eSceneMode mode) {
@@ -878,14 +971,86 @@ void onKeyboardKey(const IKeyboard::SKeyEvent& e, Event::SCallbackInfo& info) {
 // Dispatcher: anserin:infzoom <enter|off|zoom_out|zoom_in|reset|status>
 // ---------------------------------------------------------------------------
 
+// Parse optional "<monId> <wsId>" suffix so desktop.lua targets the exact workspace even when the cursor is on another monitor.
+void resolveTargetMonWs(const std::string& arg, std::string& outCmd, PHLMONITOR& outMon, PHLWORKSPACE& outWs) {
+    outCmd = arg;
+    outMon = nullptr;
+    outWs  = nullptr;
+
+    const auto sp1 = arg.find(' ');
+    if (sp1 != std::string::npos) {
+        outCmd           = arg.substr(0, sp1);
+        std::string rest = arg.substr(sp1 + 1);
+        while (!rest.empty() && rest.front() == ' ')
+            rest.erase(rest.begin());
+        const auto sp2 = rest.find(' ');
+        if (sp2 != std::string::npos && State::monitorState()) {
+            try {
+                const int64_t     monId = std::stoll(rest.substr(0, sp2));
+                const std::string wsStr = rest.substr(sp2 + 1);
+                for (const auto& m : State::monitorState()->monitors()) {
+                    if (m && m->m_id == monId) {
+                        outMon = m;
+                        break;
+                    }
+                }
+                if (outMon && outMon->m_activeWorkspace && outMon->m_activeWorkspace->addressableName() == wsStr) {
+                    outWs = outMon->m_activeWorkspace;
+                } else if (Desktop::windowState()) {
+                    for (const auto& w : Desktop::windowState()->windows()) {
+                        if (w && w->m_workspace && w->m_workspace->addressableName() == wsStr) {
+                            outWs = w->m_workspace;
+                            break;
+                        }
+                    }
+                }
+            } catch (...) {
+            }
+        }
+    }
+
+    if (!outMon) {
+        const Vector2D mouse = g_pInputManager ? g_pInputManager->getMouseCoordsInternal() : Vector2D{0, 0};
+        outMon               = findMonitorAt(mouse);
+    }
+    if (!outWs && outMon)
+        outWs = outMon->m_activeWorkspace;
+}
+
 SDispatchResult dispatchInfZoom(std::string arg) {
     const Vector2D mouse = g_pInputManager ? g_pInputManager->getMouseCoordsInternal() : Vector2D{0, 0};
-    auto           mon   = findMonitorAt(mouse);
-    if (!mon || !mon->m_activeWorkspace)
+    std::string    cmd;
+    PHLMONITOR     mon;
+    PHLWORKSPACE   ws;
+    resolveTargetMonWs(arg, cmd, mon, ws);
+
+    if (cmd == "off_all") {
+        for (auto& [_, c] : g_cams) {
+            c.infActive    = false;
+            c.zoomMode     = false;
+            c.settleFrames = 2;
+            c.camTweening  = false;
+            c.panCoasting  = false;
+            c.landing      = false;
+            c.camZ         = 1.0;
+            c.dragWin.reset();
+            c.panning      = false;
+            c.rbtnDown     = false;
+            c.rbtnDragging = false;
+        }
+        if (State::monitorState()) {
+            for (const auto& m : State::monitorState()->monitors()) {
+                if (m)
+                    damage(m);
+            }
+        }
+        return SDispatchResult{.success = true, .error = ""};
+    }
+
+    if (!mon || !ws)
         return SDispatchResult{.success = false, .error = "no active monitor/workspace"};
 
-    auto ws = mon->m_activeWorkspace;
-    if (arg == "enter") {
+    if (cmd == "enter") {
         auto& c        = ensureCam(mon, ws);
         c.infActive    = true;
         c.zoomMode     = true;
@@ -903,11 +1068,11 @@ SDispatchResult dispatchInfZoom(std::string arg) {
         return SDispatchResult{.success = true, .error = ""};
     }
 
-    if (arg == "off") {
+    if (cmd == "off") {
         if (auto* c = findCam(mon, ws)) {
             c->infActive    = false;
             c->zoomMode     = false;
-            c->settleFrames = 0;
+            c->settleFrames = 2;
             c->camTweening  = false;
             c->panCoasting  = false;
             c->landing      = false;
@@ -923,48 +1088,86 @@ SDispatchResult dispatchInfZoom(std::string arg) {
         return SDispatchResult{.success = true, .error = ""};
     }
 
-    if (arg == "zoom_out" || arg == "zoom_in") {
-        auto& c = ensureCam(mon, ws);
-        if (!c.infActive)
-            c.infActive = true;
-        if (!c.zoomMode && arg == "zoom_out") {
-            startZoomOut(c, mon, mouse - mon->m_position);
-        } else if (c.zoomMode) {
-            zoomStepAt(c, mon, mouse - mon->m_position, arg == "zoom_out" ? -1 : 1);
+    if (cmd == "zoom_out" || cmd == "zoom_in") {
+        // Never silently re-enable inf desktop when it is off in desktop.lua.
+        auto* c = findCam(mon, ws);
+        if (!c || !c->infActive)
+            return SDispatchResult{.success = false, .error = "inactive"};
+        if (!c->zoomMode && cmd == "zoom_out") {
+            startZoomOut(*c, mon, mouse - mon->m_position);
+        } else if (c->zoomMode) {
+            zoomStepAt(*c, mon, mouse - mon->m_position, cmd == "zoom_out" ? -1 : 1);
         }
         return SDispatchResult{.success = true, .error = ""};
     }
 
-    if (arg == "reset") {
+    if (cmd == "reset") {
         if (auto* c = findCam(mon, ws); c && c->zoomMode)
             landAtCurrentCenter(*c, mon);
         return SDispatchResult{.success = true, .error = ""};
     }
 
-    if (arg == "unfullscreen") {
+    if (cmd == "unfullscreen") {
+        PHLWORKSPACE targetWs = ws;
+        if (arg.size() > 13 && arg.find(' ', 13) == std::string::npos && Desktop::windowState()) {
+            const std::string wsStr = arg.substr(13);
+            for (const auto& w : Desktop::windowState()->windows()) {
+                if (w && w->m_workspace && w->m_workspace->addressableName() == wsStr) {
+                    targetWs = w->m_workspace;
+                    break;
+                }
+            }
+        }
         if (Fullscreen::controller() && Desktop::windowState()) {
             for (const auto& w : Desktop::windowState()->windows()) {
-                if (w && w->mapped() && w->m_workspace == ws && Fullscreen::controller()->isFullscreen(w))
-                    Fullscreen::controller()->setFullscreenMode(w, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
+                if (w && w->mapped() && w->m_workspace == targetWs) {
+                    const auto fsm = Fullscreen::controller()->getFullscreenModes(w);
+                    if (fsm.internal != Fullscreen::FSMODE_NONE || fsm.client != Fullscreen::FSMODE_NONE)
+                        Fullscreen::controller()->setFullscreenMode(w, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
+                }
             }
         }
         return SDispatchResult{.success = true, .error = ""};
     }
 
-    if (arg == "is_zoom_mode") {
+    if (cmd == "is_zoom_mode") {
         auto* c = findCam(mon, ws);
         return SDispatchResult{.success = (c && c->infActive && c->zoomMode), .error = ""};
     }
 
-    if (arg == "status") {
+    if (cmd == "is_active") {
+        auto* c = findCam(mon, ws);
+        return SDispatchResult{.success = (c && c->infActive), .error = ""};
+    }
+
+    if (cmd == "ensure_active") {
+        auto& c     = ensureCam(mon, ws);
+        c.infActive = true;
+        return SDispatchResult{.success = true, .error = ""};
+    }
+
+    if (cmd == "focus_under_cursor") {
+        auto* c = findCam(mon, ws);
+        if (!c || !c->infActive || !c->zoomMode)
+            return SDispatchResult{.success = false, .error = ""};
+        auto hit = hitWindowWorld(mon, ws, *c, mouse - mon->m_position);
+        if (!hit)
+            return SDispatchResult{.success = false, .error = ""};
+        if (Desktop::focusState())
+            Desktop::focusState()->fullWindowFocus(hit, Desktop::FOCUS_REASON_CLICK);
+        return SDispatchResult{.success = true, .error = ""};
+    }
+
+    if (cmd == "status") {
         auto* c = findCam(mon, ws);
         if (!c)
             return SDispatchResult{.success = true, .error = "inactive"};
         return SDispatchResult{
             .success = true,
-            .error   = std::format("inf={} zoomMode={} z={:.3f} target=({:.1f},{:.1f}) tween={} coast={}",
+            .error   = std::format("inf={} zoomMode={} z={:.3f} target=({:.1f},{:.1f}) tween={} coast={} bh={} sh={}",
                                    c->infActive ? 1 : 0, c->zoomMode ? 1 : 0, c->camZ, c->camTargetX, c->camTargetY,
-                                   c->camTweening ? 1 : 0, c->panCoasting ? 1 : 0),
+                                   c->camTweening ? 1 : 0, c->panCoasting ? 1 : 0,
+                                   g_hookDrawBorder ? 1 : 0, g_hookDrawShadow ? 1 : 0),
         };
     }
 
@@ -972,8 +1175,45 @@ SDispatchResult dispatchInfZoom(std::string arg) {
 }
 
 int luaInfZoom(lua_State* L) {
-    const char* s   = lua_tolstring(L, 1, nullptr);
-    auto        res = dispatchInfZoom(s ? std::string{s} : std::string{});
+    const char* s = lua_tolstring(L, 1, nullptr);
+    std::string arg{s ? s : ""};
+    if (arg == "window_under_cursor") {
+        const Vector2D mouse = g_pInputManager ? g_pInputManager->getMouseCoordsInternal() : Vector2D{0, 0};
+        auto           mon   = findMonitorAt(mouse);
+        if (mon && mon->m_activeWorkspace) {
+            if (auto* c = findCam(mon, mon->m_activeWorkspace); c && c->infActive && c->zoomMode) {
+                auto hit = hitWindowWorld(mon, mon->m_activeWorkspace, *c, mouse - mon->m_position);
+                if (hit) {
+                    const std::string addr = std::format("0x{:x}", reinterpret_cast<uintptr_t>(hit.get()));
+                    lua_pushboolean(L, 1);
+                    lua_pushstring(L, addr.c_str());
+                    lua_pushinteger(L, static_cast<lua_Integer>(hit->backend().pid()));
+                    return 3;
+                }
+            }
+        }
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    if (arg == "world_cursor") {
+        const Vector2D mouse = g_pInputManager ? g_pInputManager->getMouseCoordsInternal() : Vector2D{0, 0};
+        auto           mon   = findMonitorAt(mouse);
+        double         wx    = mouse.x;
+        double         wy    = mouse.y;
+        if (mon && mon->m_activeWorkspace) {
+            if (auto* c = findCam(mon, mon->m_activeWorkspace); c && c->infActive && c->zoomMode) {
+                const Vector2D local = mouse - mon->m_position;
+                const double   z     = std::max(0.01, c->camZ);
+                wx                   = mon->m_position.x + c->camTargetX + (local.x - mon->m_size.x * 0.5) / z;
+                wy                   = mon->m_position.y + c->camTargetY + (local.y - mon->m_size.y * 0.5) / z;
+            }
+        }
+        lua_pushboolean(L, 1);
+        lua_pushnumber(L, wx);
+        lua_pushnumber(L, wy);
+        return 3;
+    }
+    auto res = dispatchInfZoom(arg);
     lua_pushboolean(L, res.success ? 1 : 0);
     return 1;
 }
@@ -1035,6 +1275,25 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
                 if (g_hookShouldBlur1)
                     g_hookShouldBlur1->hook();
             }
+        }
+    }
+
+    // Hook CGLElementRenderer::draw for CBorderPassElement and CShadowPassElement so borders/shadows
+    // expand damage to the full viewport while zoomed and borders keep crisp, steady physical width.
+    {
+        constexpr const char* kBorderSym =
+            "_ZN6Render2GL18CGLElementRenderer4drawERNS_14CRenderContextEN9Hyprutils6Memory12CWeakPointerI18CBorderPassElementEERKNS4_4Math7CRegionE";
+        constexpr const char* kShadowSym =
+            "_ZN6Render2GL18CGLElementRenderer4drawERNS_14CRenderContextEN9Hyprutils6Memory12CWeakPointerI18CShadowPassElementEERKNS4_4Math7CRegionE";
+        if (void* addr = dlsym(RTLD_DEFAULT, kBorderSym)) {
+            g_hookDrawBorder = HyprlandAPI::createFunctionHook(handle, addr, reinterpret_cast<void*>(&hkDrawBorder));
+            if (g_hookDrawBorder)
+                g_hookDrawBorder->hook();
+        }
+        if (void* addr = dlsym(RTLD_DEFAULT, kShadowSym)) {
+            g_hookDrawShadow = HyprlandAPI::createFunctionHook(handle, addr, reinterpret_cast<void*>(&hkDrawShadow));
+            if (g_hookDrawShadow)
+                g_hookDrawShadow->hook();
         }
     }
 
@@ -1101,6 +1360,16 @@ APICALL EXPORT void PLUGIN_EXIT() {
         g_hookShouldBlur1->unhook();
         HyprlandAPI::removeFunctionHook(g_handle, g_hookShouldBlur1);
         g_hookShouldBlur1 = nullptr;
+    }
+    if (g_hookDrawBorder) {
+        g_hookDrawBorder->unhook();
+        HyprlandAPI::removeFunctionHook(g_handle, g_hookDrawBorder);
+        g_hookDrawBorder = nullptr;
+    }
+    if (g_hookDrawShadow) {
+        g_hookDrawShadow->unhook();
+        HyprlandAPI::removeFunctionHook(g_handle, g_hookDrawShadow);
+        g_hookDrawShadow = nullptr;
     }
     if (g_hyprctlCmd) {
         HyprlandAPI::unregisterHyprCtlCommand(g_handle, g_hyprctlCmd);

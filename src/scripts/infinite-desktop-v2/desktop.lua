@@ -20,13 +20,23 @@ return function(options)
     api.available = available
     api.maintenance = not guard_ok
     api.guard_reason = guard_reason
+    local function has_plugin()
+        return hl.plugin and hl.plugin.anserin and hl.plugin.anserin.infzoom ~= nil
+    end
     local function infzoom(cmd)
-        if hl.plugin and hl.plugin.anserin and hl.plugin.anserin.infzoom then
+        if has_plugin() then
             local ok, res = pcall(hl.plugin.anserin.infzoom, cmd)
             return ok and res == true
         end
         return false
     end
+    local function ws_infzoom(cmd, monitor_id, workspace_id)
+        if monitor_id ~= nil and workspace_id ~= nil then
+            return infzoom(cmd .. " " .. tostring(monitor_id) .. " " .. tostring(workspace_id))
+        end
+        return infzoom(cmd)
+    end
+    api.has_plugin = has_plugin
     -- How the canvas is moved: "anserin" ways are fixed, "custom" ones use keys chosen in Settings
     -- (defaults as in the original repo: hold SUPER + ALT and move the mouse, SUPER + SHIFT / SUPER + CTRL + arrows).
     local PAN_SPEED, STEP, MIN_SIZE, EDGE_MARGIN = 1.6, 90, 100, 10
@@ -228,7 +238,7 @@ return function(options)
         motion = {group = group, targets = targets, frame = 0}
         if timer then timer:set_timeout(16) end
     end
-    local function arrange(group)
+    local function arrange(group, instant)
         motion = nil
         sync_positions(group)
         local targets = {}
@@ -241,7 +251,16 @@ return function(options)
         area.left, area.right = area.left - group.x, area.right - group.x
         area.top, area.bottom = area.top - group.y, area.bottom - group.y
         Layout.scatter(targets, area)
-        animate(group, targets)
+        if instant then
+            for _, target in ipairs(targets) do
+                local r = originals[target.id]
+                if r then r.cx, r.cy = target.x, target.y end
+            end
+            render(group)
+            save()
+        else
+            animate(group, targets)
+        end
     end
     local function restore(group)
         motion = nil
@@ -328,7 +347,7 @@ return function(options)
         api.pan_end = noop
         api.spawn_terminal = noop
         function api.restore()
-            infzoom("off")
+            if not infzoom("off_all") then infzoom("off") end
             if next(groups) or next(originals) then
                 pcall(restore)
                 groups = {}; originals = {}; api.enabled = false; pcall(save)
@@ -343,16 +362,24 @@ return function(options)
         _G.MoInfiniteDesktop = api
         return api
     end
+    local function unfullscreen_ws(workspace_id)
+        if workspace_id then
+            if not infzoom("unfullscreen " .. tostring(workspace_id)) then infzoom("unfullscreen") end
+        else
+            infzoom("unfullscreen")
+        end
+    end
     -- Toggles the mode on one workspace of a monitor; turning it on needs at least one window there.
     local function toggle_workspace(monitor, workspace)
         local key = group_key(monitor.id, workspace.id)
         local group = groups[key]
         if group then
-            infzoom("off")
-            restore(group); groups[key] = nil
-            if _G.AnserinScrollable and AnserinScrollable.resume then AnserinScrollable.resume(workspace) end
+            restore(group)
+            ws_infzoom("off", monitor.id, workspace.id)
+            groups[key] = nil
+            if _G.AnserinScrollable and AnserinScrollable.resume then pcall(AnserinScrollable.resume, workspace) end
         else
-            infzoom("unfullscreen")
+            unfullscreen_ws(workspace.id)
             group = {monitor = monitor.id, workspace = workspace.id, x = 0, y = 0}
             local current = windows(group)
             if #current == 0 then return end
@@ -374,8 +401,9 @@ return function(options)
             save()
             for _, window in ipairs(current) do remember(window) end
             for _, window in ipairs(current) do attach(window, group) end
-            arrange(group)
-            infzoom("enter")
+            -- When the native C++ zoom plugin handles the camera, place windows instantly so its GPU zoom tween never fights a Lua slide.
+            arrange(group, has_plugin())
+            ws_infzoom("enter", monitor.id, workspace.id)
         end
         api.enabled = current_group() ~= nil
         save()
@@ -397,10 +425,31 @@ return function(options)
     end
     function api.arrange() local group = current_group(); if group then arrange(group) end end
     function api.restore()
-        infzoom("off")
-        restore(); groups = {}; originals = {}; api.enabled = false; save()
+        if not infzoom("off_all") then infzoom("off") end
+        local scroll_ws = {}
+        for _, g in pairs(groups) do
+            if g.scrolling then table.insert(scroll_ws, g.workspace) end
+        end
+        local ok = pcall(restore)
+        if not ok then
+            -- Fallback if exact geometry snapshot differed during a theme fade: cleanly unfloat every tracked window.
+            for _, window in ipairs(hl.get_windows()) do
+                local r = originals[window.stable_id]
+                if r and eligible(window) and window.floating and not r.floating then
+                    pcall(geometry, window, r.x, r.y, r.w, r.h)
+                    pcall(function() hl.dispatch(hl.dsp.window.float({window = "address:" .. window.address, action = "toggle"})) end)
+                end
+            end
+        end
+        for _, ws_id in ipairs(scroll_ws) do
+            local ws = hl.get_workspace(ws_id)
+            if ws and _G.AnserinScrollable and AnserinScrollable.resume then pcall(AnserinScrollable.resume, ws) end
+        end
+        groups = {}; originals = {}; motion = nil; grab = nil; spawn = nil; arriving = {}; pending = {}
+        api.enabled = false; pcall(save)
     end
     function api.pan(dx, dy, screen)
+        if has_plugin() then return end
         assert(type(dx) == "number" and type(dy) == "number" and math.abs(dx) < math.huge and math.abs(dy) < math.huge, "Invalid pan delta")
         local group, monitor = current_group(), hl.get_active_monitor()
         if not group or (screen and monitor.name ~= screen) then return end
@@ -437,6 +486,7 @@ return function(options)
         if timer then timer:set_timeout(16) end
     end
     function api.pan_begin(screen)
+        if has_plugin() then return end
         local group, monitor = current_group(), hl.get_active_monitor()
         if pan_mode ~= "anserin" or not group or (screen and monitor.name ~= screen) or grab then return end
         start_grab(group, false)
@@ -518,12 +568,15 @@ return function(options)
     local function place_spawned(window, group)
         local r, box = originals[window.stable_id], spawn
         spawn = nil
+        local cw, ch = cell_size(window.monitor)
+        local x = math.floor(box.x + box.w * 0.5 - cw * 0.5 + .5)
+        local y = math.floor(box.y + box.h * 0.5 - ch * 0.5 + .5)
         r.group_monitor, r.group_workspace = group.monitor, group.workspace
-        r.cx, r.cy, r.cw, r.ch = box.x - group.x, box.y - group.y, box.w, box.h
+        r.cx, r.cy, r.cw, r.ch = x - group.x, y - group.y, cw, ch
         save()
-        if window.fullscreen ~= 0 then infzoom("unfullscreen") end
+        if window.fullscreen ~= 0 then unfullscreen_ws(window.workspace.id) end
         if not window.floating then hl.dispatch(hl.dsp.window.float({window = "address:" .. window.address, action = "toggle"})) end
-        geometry(window, box.x, box.y, box.w, box.h)
+        geometry(window, x, y, cw, ch)
     end
     local function center(window)
         local group = current_group()
@@ -635,9 +688,15 @@ return function(options)
     local function place_new(window, group)
         local record = originals[window.stable_id]
         local w, h, gap = record.cw, record.ch, 32
-        -- on the workspace in view, a new window opens centred where the cursor points
+        -- on the workspace in view, a new window opens centred where the cursor points (in zoomed world-space when zoomMode is active)
         if group == current_group() then
             local cursor = hl.get_cursor_pos()
+            if hl.plugin and hl.plugin.anserin and hl.plugin.anserin.infzoom then
+                local ok, hit, wx, wy = pcall(hl.plugin.anserin.infzoom, "world_cursor")
+                if ok and hit and type(wx) == "number" and type(wy) == "number" then
+                    cursor = {x = wx, y = wy}
+                end
+            end
             record.cx, record.cy = cursor.x - w / 2 - group.x, cursor.y - h / 2 - group.y
             save(); geometry(window, cursor.x - w / 2, cursor.y - h / 2)
             return
@@ -700,14 +759,23 @@ return function(options)
             local window
             for _, item in ipairs(hl.get_windows()) do if item.stable_id == id then window = item; break end end
             if not window or frames > 120 then arriving[id] = nil
+            elseif window.fullscreen == 1 and window.workspace and window.workspace.id > 0 then
+                unfullscreen_ws(window.workspace.id)
+                arriving[id] = frames + 1
             elseif eligible(window) then arriving[id] = nil; adopt(window)
             else arriving[id] = frames + 1 end
         end
     end
     hl.on("window.open", function(window)
-        if not window or not window.monitor or not window.workspace or type(window.workspace.id) ~= "number" or window.workspace.id <= 0
-            or not groups[group_key(window.monitor.id, window.workspace.id)] then return end
-        if window.fullscreen == 1 then infzoom("unfullscreen") end
+        if not window or not window.monitor or not window.workspace or type(window.workspace.id) ~= "number" or window.workspace.id <= 0 then return end
+        local key = group_key(window.monitor.id, window.workspace.id)
+        if not groups[key] then return end
+        if window.fullscreen == 1 then
+            unfullscreen_ws(window.workspace.id)
+            arriving[window.stable_id] = 0
+            if timer then timer:set_timeout(16) end
+            return
+        end
         if eligible(window) then adopt(window)
         else
             -- a paused tiling layout (Scrollable) never sizes it: floating gives it one, then it joins the canvas
@@ -733,6 +801,7 @@ return function(options)
                 end
                 local workspace = hl.get_workspace(group.workspace)
                 if workspace and _G.AnserinScrollable and AnserinScrollable.resume then AnserinScrollable.resume(workspace) end
+                ws_infzoom("off", group.monitor, group.workspace)
                 changed = true
             end
         end
@@ -746,18 +815,33 @@ return function(options)
         -- Repeat timers reset their deadline before calling back; re-arm every tick.
         local group = current_group()
         local active = group ~= nil
-        local keyed_pan = pan_mode == "custom" and active
+        local use_plugin = has_plugin()
+        -- Self-heal C++ zoom plugin camera state after plugin reload or state restore.
+        if active and use_plugin and not ws_infzoom("is_active", group.monitor, group.workspace) then
+            ws_infzoom("ensure_active", group.monitor, group.workspace)
+        end
+        local keyed_pan = pan_mode == "custom" and active and not use_plugin
         timer:set_timeout((super or tap or motion or grab or spawn or next(arriving) or (dragging.idle or 99) < 20 or next(pending)) and 16
             or (keyed_pan and 33 or 100))
-        local zoom_cam = active and infzoom("is_zoom_mode")
+        local zoom_cam = active and use_plugin and ws_infzoom("is_zoom_mode", group.monitor, group.workspace)
         border_resize(active and not zoom_cam)
         if keyed_pan and not grab and mods_down(pan_keys) then start_grab(group, true) end
         if api.enabled ~= active then api.enabled = active; save() end
         if spawn then spawn.frames = spawn.frames + 1; if spawn.frames > 600 then spawn = nil end end
         if next(arriving) then adopt_arrivals() end
         if grab then follow_grab(); group = current_group() end
-        if group and not grab and not zoom_cam then edge_push(group, super) end
-        if group and sync_positions(group) then motion = nil end
+        if group then
+            for _, w in ipairs(hl.get_windows()) do
+                if w and w.mapped and not w.hidden and not w.pinned and w.fullscreen == 1
+                    and w.monitor and w.monitor.id == group.monitor and w.workspace and w.workspace.id == group.workspace then
+                    unfullscreen_ws(group.workspace)
+                    if not originals[w.stable_id] then arriving[w.stable_id] = 0 end
+                end
+            end
+        end
+        -- When the native C++ plugin handles canvas pan/drag, skip Lua's duplicate edge_push panner.
+        if group and not grab and not zoom_cam and not use_plugin then edge_push(group, super) end
+        if group and not zoom_cam and sync_positions(group) then motion = nil end
         for key in pairs(pending) do
             local live = {}
             for _, window in ipairs(hl.get_windows()) do if window.mapped then live[window.stable_id] = true end end
