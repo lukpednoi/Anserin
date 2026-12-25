@@ -1,0 +1,501 @@
+import QtQuick
+import "../../"
+import "../../ui"
+
+// Floating settings overlay opened by the gear icon (󰒓) on any *.Anserin special wallpaper.
+// Hosted lazily inside Main.qml ONLY while AnserinWallpapers.settingsOpen is true (0 extra PanelWindow/GL context).
+Item {
+    id: win
+    anchors.fill: parent
+
+    readonly property var itemMeta: AnserinWallpapers.resolveItem(AnserinWallpapers.settingsTargetPath || AnserinWallpapers.settingsTargetId)
+    readonly property string targetId: itemMeta ? itemMeta.id : "ascii-eye"
+    readonly property string targetEngine: itemMeta && itemMeta.engine ? String(itemMeta.engine) : "ascii-eye"
+    readonly property bool isScorpion: targetEngine === "ascii-scorpion"
+    readonly property string targetPath: itemMeta ? itemMeta.filePath : ""
+    readonly property var cfg: AnserinWallpapers.settingsFor(targetId)
+    readonly property var activePresetOrder: isScorpion ? AnserinWallpapers.scorpionPresetOrder : AnserinWallpapers.presetOrder
+    readonly property var activePresets: isScorpion ? AnserinWallpapers.scorpionPresets : AnserinWallpapers.eyePresets
+    readonly property bool isCurrentWallpaper: {
+        const paths = Wallpaper.screenWallpaperPaths || {};
+        for (const k in paths) {
+            if (paths[k] && paths[k] === targetPath) return true;
+        }
+        return false;
+    }
+    readonly property bool isLight: (0.2126 * ThemeBackend.base.r + 0.7152 * ThemeBackend.base.g + 0.0722 * ThemeBackend.base.b) > 0.5
+    readonly property color accentCol: {
+        const p = activePresets[cfg.preset];
+        return p ? p.swatch : ThemeBackend.mauve;
+    }
+
+    function s(v) { return Scaler.s(v); }
+    function closeMe() { AnserinWallpapers.closeSettings(); }
+
+    // Dismiss on Escape or clicking outside the card
+    Item {
+        id: rootFocus
+        anchors.fill: parent
+        focus: true
+        Component.onCompleted: forceActiveFocus()
+        Keys.onEscapePressed: win.closeMe()
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: win.closeMe()
+        }
+
+        // Right-anchored floating drawer card
+        Rectangle {
+            id: card
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: win.s(22)
+            width: Math.min(win.s(332), parent.width - win.s(44))
+            height: Math.min(contentCol.implicitHeight + win.s(36), parent.height - win.s(64))
+            radius: Math.max(win.s(16), ThemeBackend.clampedBorderRadius)
+            color: cardGlass.active ? "transparent" : Qt.rgba(ThemeBackend.base.r, ThemeBackend.base.g, ThemeBackend.base.b, 0.94)
+            border.width: 1
+            border.color: Qt.alpha(win.accentCol, 0.35)
+            clip: true
+
+            WallpaperBlur {
+                id: cardGlass
+                anchors.fill: parent
+                radius: parent.radius
+                z: -1
+            }
+
+            // Swallow clicks inside the card so they don't close the overlay
+            MouseArea { anchors.fill: parent; z: -1 }
+
+            Flickable {
+                id: scroll
+                anchors.fill: parent
+                anchors.margins: win.s(18)
+                contentWidth: width
+                contentHeight: contentCol.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: contentCol
+                    width: scroll.width
+                    spacing: win.s(14)
+
+                    // ---------- Header ----------
+                    Item {
+                        width: parent.width
+                        height: win.s(38)
+
+                        Row {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: win.s(10)
+
+                            Rectangle {
+                                width: win.s(32); height: width; radius: win.s(10)
+                                color: Qt.alpha(win.accentCol, 0.16)
+                                border.width: 1
+                                border.color: Qt.alpha(win.accentCol, 0.45)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰫢"
+                                    font.family: ThemeBackend.iconFont
+                                    font.pixelSize: Math.round(win.s(16))
+                                    color: win.accentCol
+                                }
+                            }
+
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: win.s(1)
+                                Text {
+                                    text: win.itemMeta ? win.itemMeta.name : "ASCII Eye"
+                                    font.family: ThemeBackend.fontFamily
+                                    font.pixelSize: Math.round(win.s(14))
+                                    font.weight: Font.DemiBold
+                                    color: ThemeBackend.text
+                                }
+                                Text {
+                                    text: win.itemMeta ? win.itemMeta.fileName : "ASCII-Eye.Anserin"
+                                    font.family: ThemeBackend.fontFamily
+                                    font.pixelSize: Math.round(win.s(10))
+                                    color: ThemeBackend.subtext0
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: win.s(28); height: width; radius: width / 2
+                            color: closeMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰅖"
+                                font.family: ThemeBackend.iconFont
+                                font.pixelSize: Math.round(win.s(14))
+                                color: closeMa.containsMouse ? ThemeBackend.text : ThemeBackend.subtext0
+                            }
+                            MouseArea {
+                                id: closeMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Sounds.playSfx("reusables/clickbutton/click.wav");
+                                    win.closeMe();
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------- Active / Apply bar ----------
+                    Rectangle {
+                        width: parent.width
+                        height: win.s(36)
+                        radius: win.s(10)
+                        color: win.isCurrentWallpaper ? Qt.alpha(win.accentCol, 0.14) : (applyMa.containsMouse ? ThemeBackend.mauve : ThemeBackend.surface0)
+                        border.width: 1
+                        border.color: win.isCurrentWallpaper ? Qt.alpha(win.accentCol, 0.45) : ThemeBackend.surface1
+                        Behavior on color { ColorAnimation { duration: 150 } }
+
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: win.s(7)
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: win.s(7); height: width; radius: width / 2
+                                color: win.isCurrentWallpaper ? win.accentCol : ThemeBackend.subtext0
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: win.isCurrentWallpaper ? "Active on desktop" : "Apply as wallpaper"
+                                font.family: ThemeBackend.fontFamily
+                                font.pixelSize: Math.round(win.s(12))
+                                font.weight: Font.Medium
+                                color: !win.isCurrentWallpaper && applyMa.containsMouse ? ThemeBackend.crust : ThemeBackend.text
+                            }
+                        }
+
+                        MouseArea {
+                            id: applyMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: !win.isCurrentWallpaper && win.targetPath !== ""
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                Sounds.playSfx("reusables/clickbutton/click.wav");
+                                ThemeReveal.markHere();
+                                Wallpaper.setWallpaper("all", win.targetPath, "");
+                            }
+                        }
+                    }
+
+                    // ---------- Color Presets ----------
+                    Column {
+                        width: parent.width
+                        spacing: win.s(7)
+
+                        Text {
+                            text: "COLOR PRESET"
+                            font.family: ThemeBackend.fontFamily
+                            font.pixelSize: Math.round(win.s(10))
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.8
+                            color: ThemeBackend.subtext0
+                        }
+
+                        Grid {
+                            width: parent.width
+                            columns: 2
+                            rowSpacing: win.s(6)
+                            columnSpacing: win.s(6)
+
+                            Repeater {
+                                model: win.activePresetOrder
+                                Rectangle {
+                                    id: chip
+                                    required property string modelData
+                                    readonly property var meta: win.activePresets[modelData]
+                                    readonly property bool on: (!win.isScorpion || !win.cfg.colorCycle) && win.cfg.preset === modelData
+                                    width: (parent.width - win.s(6)) / 2
+                                    height: win.s(32)
+                                    radius: win.s(9)
+                                    color: chip.on ? Qt.alpha(chip.meta.swatch, 0.18) : (chipMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0)
+                                    border.width: 1
+                                    border.color: chip.on ? chip.meta.swatch : ThemeBackend.surface1
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+
+                                    Row {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: win.s(10)
+                                        spacing: win.s(8)
+                                        Rectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: win.s(9); height: width; radius: width / 2
+                                            color: chip.meta.swatch
+                                        }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: chip.meta.name
+                                            font.family: ThemeBackend.fontFamily
+                                            font.pixelSize: Math.round(win.s(12))
+                                            font.weight: chip.on ? Font.DemiBold : Font.Normal
+                                            color: ThemeBackend.text
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: chipMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            Sounds.playSfx("reusables/clickbutton/click.wav");
+                                            if (win.isScorpion && win.cfg.colorCycle) {
+                                                AnserinWallpapers.setParam(win.targetId, "colorCycle", false);
+                                            }
+                                            AnserinWallpapers.setParam(win.targetId, "preset", chip.modelData);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------- Geometry & ASCII Sliders ----------
+                    Column {
+                        width: parent.width
+                        spacing: win.s(10)
+
+                        Text {
+                            text: win.isScorpion ? "SCORPION & ASCII" : "GEOMETRY & ASCII"
+                            font.family: ThemeBackend.fontFamily
+                            font.pixelSize: Math.round(win.s(10))
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.8
+                            color: ThemeBackend.subtext0
+                        }
+
+                        Repeater {
+                            model: win.isScorpion ? [
+                                { key: "scale",      label: "Scorpion Scale",  min: 0.65, max: 1.65, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "cellSize",   label: "ASCII Cell Size", min: 6,    max: 12,   step: 1,    suffix: " px", digits: 0 },
+                                { key: "crawlSpeed", label: "Crawl Speed",     min: 0.40, max: 1.80, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "codeBright", label: "Code Brightness", min: 0.15, max: 1.30, step: 0.05, suffix: "",    digits: 2 },
+                                { key: "glow",       label: "Neon Glow",       min: 0.00, max: 1.20, step: 0.05, suffix: "",    digits: 2 }
+                            ] : [
+                                { key: "scale",     label: "Eye Scale",        min: 0.55, max: 1.95, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "cellSize",  label: "ASCII Cell Size",  min: 8,    max: 20,   step: 1,    suffix: " px", digits: 0 },
+                                { key: "pupilBase", label: "Pupil Size",       min: 0.14, max: 0.36, step: 0.01, suffix: "",    digits: 2 },
+                                { key: "gazeSens",  label: "Gaze Sensitivity", min: 0.40, max: 1.60, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "glow",      label: "Ambient Glow",     min: 0.00, max: 1.00, step: 0.05, suffix: "",    digits: 2 }
+                            ]
+
+                            Column {
+                                id: slRow
+                                required property var modelData
+                                readonly property real val: Number(win.cfg[modelData.key])
+                                readonly property real frac: Math.max(0, Math.min(1, (val - modelData.min) / Math.max(0.0001, modelData.max - modelData.min)))
+                                width: parent.width
+                                spacing: win.s(4)
+
+                                function setFromX(px) {
+                                    const t = Math.max(0, Math.min(1, px / Math.max(1, track.width)));
+                                    const raw = modelData.min + t * (modelData.max - modelData.min);
+                                    const snapped = Math.round(raw / modelData.step) * modelData.step;
+                                    const clamped = Math.max(modelData.min, Math.min(modelData.max, Number(snapped.toFixed(4))));
+                                    AnserinWallpapers.setParam(win.targetId, modelData.key, clamped);
+                                }
+
+                                Item {
+                                    width: parent.width; height: win.s(16)
+                                    Text {
+                                        anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                                        text: slRow.modelData.label
+                                        font.family: ThemeBackend.fontFamily
+                                        font.pixelSize: Math.round(win.s(12))
+                                        color: ThemeBackend.text
+                                    }
+                                    Text {
+                                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                        text: (slRow.modelData.digits === 0 ? Math.round(slRow.val) : slRow.val.toFixed(slRow.modelData.digits)) + slRow.modelData.suffix
+                                        font.family: ThemeBackend.fontFamily
+                                        font.pixelSize: Math.round(win.s(11))
+                                        font.features: ({ "tnum": 1 })
+                                        color: win.accentCol
+                                    }
+                                }
+
+                                Item {
+                                    id: track
+                                    width: parent.width; height: win.s(18)
+
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width; height: win.s(4); radius: win.s(2)
+                                        color: ThemeBackend.surface1
+                                        Rectangle {
+                                            width: parent.width * slRow.frac; height: parent.height; radius: parent.radius
+                                            color: win.accentCol
+                                        }
+                                    }
+                                    Rectangle {
+                                        x: Math.max(0, Math.min(track.width - width, track.width * slRow.frac - width / 2))
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: win.s(13); height: width; radius: width / 2
+                                        color: win.accentCol
+                                        border.width: 2; border.color: ThemeBackend.base
+                                        scale: slMa.pressed ? 1.18 : (slMa.containsMouse ? 1.08 : 1.0)
+                                        Behavior on scale { NumberAnimation { duration: 120 } }
+                                    }
+                                    MouseArea {
+                                        id: slMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onPressed: (m) => slRow.setFromX(m.x)
+                                        onPositionChanged: (m) => { if (pressed) slRow.setFromX(m.x); }
+                                    }
+                                    WheelHandler {
+                                        target: null
+                                        onWheel: (e) => {
+                                            if (!(e.modifiers & Qt.ShiftModifier)) { e.accepted = false; return; }
+                                            const dir = (e.angleDelta.y > 0) ? 1 : -1;
+                                            const next = Math.max(slRow.modelData.min, Math.min(slRow.modelData.max, Number((slRow.val + dir * slRow.modelData.step).toFixed(4))));
+                                            AnserinWallpapers.setParam(win.targetId, slRow.modelData.key, next);
+                                            e.accepted = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------- Life & Motion Toggles ----------
+                    Column {
+                        width: parent.width
+                        spacing: win.s(6)
+
+                        Text {
+                            text: win.isScorpion ? "COLOR & BACKDROP" : "LIFE & MOTION"
+                            font.family: ThemeBackend.fontFamily
+                            font.pixelSize: Math.round(win.s(10))
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.8
+                            color: ThemeBackend.subtext0
+                        }
+
+                        Repeater {
+                            model: win.isScorpion ? [
+                                { key: "colorCycle",    label: "Auto Color Cycle", defOn: false },
+                                { key: "codeBg",        label: "Code Backdrop",    defOn: true  },
+                                { key: "codeScroll",    label: "Slow Scroll Code", defOn: true  },
+                                { key: "codeSpotlight", label: "Footpress & Glow", defOn: true  }
+                            ] : [
+                                { key: "autoBlink",  label: "Auto Blink",       defOn: true },
+                                { key: "saccades",   label: "Micro-Saccades",   defOn: true },
+                                { key: "pupilReact", label: "Pupil Reactivity", defOn: true }
+                            ]
+                            Rectangle {
+                                id: tgItem
+                                required property var modelData
+                                readonly property bool on: win.cfg[modelData.key] !== undefined ? !!win.cfg[modelData.key] : !!modelData.defOn
+                                width: parent.width; height: win.s(34); radius: win.s(9)
+                                color: tgMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
+                                border.width: 1; border.color: ThemeBackend.surface1
+
+                                Text {
+                                    anchors.left: parent.left; anchors.leftMargin: win.s(11)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: tgItem.modelData.label
+                                    font.family: ThemeBackend.fontFamily
+                                    font.pixelSize: Math.round(win.s(12))
+                                    color: ThemeBackend.text
+                                }
+
+                                Rectangle {
+                                    anchors.right: parent.right; anchors.rightMargin: win.s(10)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: win.s(32); height: win.s(18); radius: height / 2
+                                    color: tgItem.on ? win.accentCol : ThemeBackend.surface2
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Rectangle {
+                                        x: tgItem.on ? parent.width - width - win.s(2) : win.s(2)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: win.s(14); height: width; radius: width / 2
+                                        color: tgItem.on ? "#050810" : ThemeBackend.text
+                                        Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: tgMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        Sounds.playSfx(tgItem.on ? "reusables/toggle/sfx.wav" : "reusables/switch/sfx.wav");
+                                        AnserinWallpapers.setParam(win.targetId, tgItem.modelData.key, !tgItem.on);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------- Footer Actions ----------
+                    Row {
+                        width: parent.width
+                        spacing: win.s(8)
+
+                        Rectangle {
+                            width: (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
+                            color: blinkMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
+                            border.width: 1; border.color: blinkMa.containsMouse ? win.accentCol : ThemeBackend.surface1
+                            Text {
+                                anchors.centerIn: parent
+                                text: win.isScorpion ? "Dissolve All" : "Blink Now"
+                                font.family: ThemeBackend.fontFamily
+                                font.pixelSize: Math.round(win.s(12))
+                                color: ThemeBackend.text
+                            }
+                            MouseArea {
+                                id: blinkMa
+                                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Sounds.playSfx("reusables/clickbutton/click.wav");
+                                    if (win.isScorpion) AnserinWallpapers.triggerClearCracks();
+                                    else AnserinWallpapers.triggerBlink();
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
+                            color: resetMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
+                            border.width: 1; border.color: resetMa.containsMouse ? win.accentCol : ThemeBackend.surface1
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Reset"
+                                font.family: ThemeBackend.fontFamily
+                                font.pixelSize: Math.round(win.s(12))
+                                color: ThemeBackend.text
+                            }
+                            MouseArea {
+                                id: resetMa
+                                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Sounds.playSfx("reusables/clickbutton/click.wav");
+                                    AnserinWallpapers.reset(win.targetId);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

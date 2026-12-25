@@ -6,7 +6,7 @@ import "../../"
 import "../../ui"
 import "."
 
-// Horizon style for Wallpaper: current wallpaper hero at top, Pictures / Live tabs, slim colour spectrum bar,
+// Horizon style for Wallpaper: current wallpaper hero at top, Pictures / Live / Anserin tabs, slim colour spectrum bar,
 // and a fast 2-column gallery with zero offscreen FBO lag. Works natively in Night Hub and inside Default Hub.
 Item {
     id: page
@@ -25,7 +25,8 @@ Item {
 
     property var items: []
     property string pendingPath: ""
-    property bool videos: false
+    property string kind: "images"
+    readonly property bool videos: kind === "videos"
     property string litColor: ""
     property bool anchoring: false
 
@@ -39,12 +40,15 @@ Item {
         for (let i = 0; i < items.length; i++) if (items[i].filePath === activePath) return items[i];
         return null;
     }
+    readonly property var activeAnserinItem: AnserinWallpapers.findByPath(activePath)
     readonly property string heroUrl: {
+        if (activeAnserinItem && activeAnserinItem.previewUrl) return activeAnserinItem.previewUrl;
         if (activeItem && activeItem.url) return activeItem.url;
-        if (activePath && !/\.(mp4|mkv|mov|webm)$/i.test(activePath)) return "file://" + activePath;
+        if (activePath && !/\.(mp4|mkv|mov|webm)$/i.test(activePath) && !AnserinWallpapers.isAnserinPath(activePath)) return "file://" + activePath;
         return "";
     }
     readonly property string heroName: {
+        if (activeAnserinItem && activeAnserinItem.name) return activeAnserinItem.name;
         if (!activePath) return "No wallpaper";
         const base = activePath.split("/").pop();
         return base.replace(/\.[^.]+$/, "");
@@ -59,7 +63,20 @@ Item {
 
     ListModel { id: shown }
     function sync() {
-        const want = items.filter(it => it.isVideo === videos && !inUse(it.filePath));
+        let want;
+        if (kind === "anserin") {
+            want = (AnserinWallpapers.items || []).map(it => ({
+                filePath: String(it.filePath || ""),
+                url: String(it.previewUrl || ""),
+                poster: String(it.previewPath || ""),
+                isVideo: false,
+                isAnserin: true,
+                hex: String(it.accent || "#5ef5e8"),
+                bucket: ""
+            }));
+        } else {
+            want = items.filter(it => it.isVideo === (kind === "videos") && !inUse(it.filePath));
+        }
         const keep = {};
         for (const it of want) keep[it.filePath] = true;
         for (let i = shown.count - 1; i >= 0; i--) if (!keep[shown.get(i).filePath]) shown.remove(i);
@@ -83,6 +100,7 @@ Item {
                 url: String(video ? (it.posterUrl || "") : (it.thumbUrl || it.fileUrl || ("file://" + it.filePath))),
                 poster: String(it.posterPath || ""),
                 isVideo: video,
+                isAnserin: false,
                 hex: String(it.hex || "#808080"),
                 bucket: video ? "" : bucket
             };
@@ -103,8 +121,12 @@ Item {
             onStreamFinished: { try { page.load(JSON.parse(this.text.trim())); } catch (e) {} }
         }
     }
-    onActiveChanged: if (active) { indexer.running = false; indexer.running = true; } else { scrollAnim.stop(); }
+    onActiveChanged: if (active) { indexer.running = false; indexer.running = true; AnserinWallpapers.refresh(); } else { scrollAnim.stop(); }
     Component.onCompleted: if (active || preview) { indexer.running = true; }
+    Connections {
+        target: AnserinWallpapers
+        function onItemsChanged() { if (page.kind === "anserin") page.sync(); }
+    }
     Connections {
         target: Wallpaper
         function onScreenWallpaperPathsChanged() {
@@ -116,6 +138,12 @@ Item {
     function pick(index) {
         if (preview || pendingPath !== "" || index < 0 || index >= shown.count) return;
         const it = shown.get(index);
+        if (it.isAnserin) {
+            Wallpaper.setWallpaper("all", it.filePath, "");
+            if (it.poster !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") Matugen.generate(it.poster);
+            Sounds.playSfx("reusables/clickbutton/click.wav");
+            return;
+        }
         pendingPath = it.filePath;
         Wallpaper.setWallpaper("all", it.filePath, "");
         const themeFrom = it.isVideo ? it.poster : it.filePath;
@@ -142,7 +170,7 @@ Item {
         }
     }
     NumberAnimation { id: scrollAnim; target: grid; property: "contentY"; duration: 360; easing.type: Easing.OutCubic; onStopped: page.anchoring = false }
-    onVideosChanged: { scrollAnim.stop(); anchoring = false; shown.clear(); sync(); grid.positionViewAtBeginning(); }
+    onKindChanged: { scrollAnim.stop(); anchoring = false; shown.clear(); sync(); grid.positionViewAtBeginning(); }
 
     // ---------- 1. Current Wallpaper Hero ----------
     ClippingRectangle {
@@ -173,34 +201,53 @@ Item {
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             anchors.margins: 14; spacing: 10
             Column {
-                width: parent.width - (liveTag.visible ? liveTag.width + 10 : 0)
+                width: parent.width - (liveTag.visible ? liveTag.width + 10 : 0) - (heroGear.visible ? heroGear.width + 10 : 0)
                 NightText { text: "Current wallpaper"; font.pixelSize: 12; color: Night.accent; weight: Font.Medium }
                 NightText { width: parent.width; text: page.heroName; font.pixelSize: 16; weight: Font.Medium; color: Night.text }
             }
             Rectangle {
                 id: liveTag
-                visible: Boolean(page.activeItem && page.activeItem.isVideo)
+                visible: Boolean((page.activeItem && page.activeItem.isVideo) || page.activeAnserinItem)
                 anchors.bottom: parent.bottom
                 width: liveLbl.implicitWidth + 16; height: 24; radius: 12
                 color: Qt.alpha(Night.accent, 0.24)
-                NightText { id: liveLbl; anchors.centerIn: parent; text: "Live"; font.pixelSize: 12; weight: Font.Medium; color: Night.text }
+                NightText { id: liveLbl; anchors.centerIn: parent; text: page.activeAnserinItem ? "Anserin" : "Live"; font.pixelSize: 12; weight: Font.Medium; color: Night.text }
+            }
+            Rectangle {
+                id: heroGear
+                visible: Boolean(page.activeAnserinItem) && !page.preview
+                anchors.bottom: parent.bottom
+                width: 28; height: 28; radius: 14
+                color: heroGearMa.containsMouse ? Night.accent : Qt.rgba(7 / 255, 9 / 255, 14 / 255, 0.72)
+                border.width: 1
+                border.color: heroGearMa.containsMouse ? Night.accent : Qt.alpha(Night.pale, 0.30)
+                Behavior on color { ColorAnimation { duration: 150 } }
+                NightIcon { anchors.centerIn: parent; text: "󰒓"; font.pixelSize: 14; color: heroGearMa.containsMouse ? Night.ink : Night.text }
+                MouseArea {
+                    id: heroGearMa
+                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Sounds.playSfx("reusables/clickbutton/click.wav");
+                        AnserinWallpapers.openSettings(page.activePath, page.hub && page.hub.screenName ? page.hub.screenName : "");
+                    }
+                }
             }
         }
     }
 
-    // ---------- 2. Pictures / Live Tabs + Count ----------
+    // ---------- 2. Pictures / Live / Anserin Tabs + Count ----------
     Item {
         id: bar
         y: hero.height + 10
         width: parent.width; height: 40
         NightPageTabs {
-            names: ["Pictures", "Live"]
-            current: page.videos ? 1 : 0
-            onPicked: (i) => page.videos = (i === 1)
+            names: ["Pictures", "Live", "Anserin"]
+            current: page.kind === "anserin" ? 2 : (page.kind === "videos" ? 1 : 0)
+            onPicked: (i) => page.kind = (i === 2 ? "anserin" : (i === 1 ? "videos" : "images"))
         }
         NightText {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            text: shown.count + (page.videos ? " live" : " walls")
+            text: shown.count + (page.kind === "anserin" ? " anserin" : (page.kind === "videos" ? " live" : " walls"))
             font.pixelSize: 13; color: Night.sub
             font.features: ({ "tnum": 1 })
         }
@@ -211,9 +258,9 @@ Item {
         id: colorRow
         y: bar.y + bar.height + 6
         width: parent.width
-        current: page.videos ? "" : page.litColor
-        active: !page.videos
-        opacity: page.videos ? 0.25 : 1
+        current: page.kind === "images" ? page.litColor : ""
+        active: page.kind === "images"
+        opacity: page.kind === "images" ? 1 : 0.25
         Behavior on opacity { NumberAnimation { duration: 200 } }
         scaler: function(v) { return v * 0.82; }
         onPicked: (name) => page.scrollTo(name)
@@ -271,8 +318,14 @@ Item {
         delegate: Item {
             id: cell
             required property int index
+            required property string filePath
             required property string url
             required property bool isVideo
+            required property bool isAnserin
+            readonly property bool isActiveWall: {
+                const _p = Wallpaper.screenWallpaperPaths;
+                return page.inUseNow(cell.filePath);
+            }
             width: grid.cellWidth - page.gap
             height: grid.cellHeight - page.gap
 
@@ -292,8 +345,8 @@ Item {
                 }
                 Rectangle {
                     anchors.fill: parent; radius: 14; color: "transparent"
-                    border.width: ma.containsMouse ? 1.5 : 1
-                    border.color: ma.containsMouse ? Night.accent : Qt.rgba(1, 1, 1, 0.08)
+                    border.width: (ma.containsMouse || cell.isActiveWall) ? 1.5 : 1
+                    border.color: (ma.containsMouse || cell.isActiveWall) ? Night.accent : Qt.rgba(1, 1, 1, 0.08)
                     Behavior on border.color { ColorAnimation { duration: 180 } }
                 }
                 Rectangle {
@@ -306,6 +359,25 @@ Item {
                     id: ma
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: page.pick(cell.index)
+                }
+                Rectangle {
+                    visible: cell.isAnserin && !page.preview
+                    anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8
+                    width: 26; height: 26; radius: 13
+                    color: cellGearMa.containsMouse ? Night.accent : Qt.rgba(7 / 255, 9 / 255, 14 / 255, 0.78)
+                    border.width: 1
+                    border.color: cellGearMa.containsMouse ? Night.accent : Qt.alpha(Night.pale, 0.28)
+                    opacity: (ma.containsMouse || cellGearMa.containsMouse || cell.isActiveWall) ? 1 : 0.72
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    NightIcon { anchors.centerIn: parent; text: "󰒓"; font.pixelSize: 13; color: cellGearMa.containsMouse ? Night.ink : Night.text }
+                    MouseArea {
+                        id: cellGearMa
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Sounds.playSfx("reusables/clickbutton/click.wav");
+                            AnserinWallpapers.openSettings(cell.filePath, page.hub && page.hub.screenName ? page.hub.screenName : "");
+                        }
+                    }
                 }
             }
         }
@@ -324,7 +396,7 @@ Item {
     NightText {
         anchors.centerIn: grid
         visible: shown.count === 0 && !indexer.running
-        text: page.videos ? "No live wallpapers" : "No wallpapers"
+        text: page.kind === "anserin" ? "No Anserin wallpapers" : (page.kind === "videos" ? "No live wallpapers" : "No wallpapers")
         color: Night.sub
     }
 }

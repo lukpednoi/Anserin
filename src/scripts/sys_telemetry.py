@@ -148,8 +148,47 @@ def collect_cpu(prev):
     }
 
 
-def collect_gpus():
+def _sample_drm_fdinfo():
+    """Read per-PCI-slot, per-(pid,client_id) DRM render-engine nanoseconds from /proc/*/fdinfo (non-root)."""
+    by_slot = {}
+    for p in glob.glob("/proc/[0-9]*/fdinfo/*"):
+        try:
+            pid = p.split("/")[2]
+            with open(p, "r", errors="ignore") as f:
+                txt = f.read()
+            if "drm-engine-" not in txt:
+                continue
+            pdev_m = re.search(r"drm-pdev:\s*(\S+)", txt)
+            slot = pdev_m.group(1).strip() if pdev_m else "default"
+            cid_m = re.search(r"drm-client-id:\s*(\d+)", txt)
+            cid = cid_m.group(1) if cid_m else p
+            key = f"{pid}:{cid}"
+            render_ns = 0
+            total_ns = 0
+            for m in re.finditer(r"drm-engine-([a-zA-Z0-9_-]+):\s*(\d+)\s*ns", txt):
+                eng = m.group(1).lower()
+                ns = int(m.group(2))
+                total_ns += ns
+                if eng in ("render", "gfx", "rcs"):
+                    render_ns += ns
+            val = render_ns if render_ns > 0 else total_ns
+            if val <= 0:
+                continue
+            slot_map = by_slot.setdefault(slot, {})
+            if val > slot_map.get(key, 0):
+                slot_map[key] = val
+        except OSError:
+            continue
+    return by_slot
+
+
+def collect_gpus(prev=None, now=None):
     gpus = []
+    drm_state = {}
+    prev_drm = (prev or {}).get("gpu_drm") if isinstance(prev, dict) else None
+    now_ts = now if now is not None else time.time()
+    fdinfo_cache = None
+
     # 1. Try nvidia-smi first for NVIDIA cards
     nv = run_cmd([
         "nvidia-smi",
@@ -212,14 +251,34 @@ def collect_gpus():
             except Exception:
                 pct = 0
         else:
-            # Intel i915/xe: use active GPU frequency ratio as lightweight non-root load indicator
-            cur_f = read_text(os.path.join(card, "gt_act_freq_mhz")) or read_text(os.path.join(card, "gt_cur_freq_mhz"))
-            min_f = read_text(os.path.join(card, "gt_min_freq_mhz"), "300")
-            max_f = read_text(os.path.join(card, "gt_max_freq_mhz"), "1050")
-            if cur_f.isdigit() and max_f.isdigit():
-                c, lo, hi = int(cur_f), int(min_f) if min_f.isdigit() else 300, max(1, int(max_f))
-                if hi > lo:
-                    pct = max(0, min(100, round(100.0 * max(0, c - lo) / (hi - lo))))
+            # Intel i915/xe (no gpu_busy_percent): measure real DRM render-engine delta via /proc/*/fdinfo
+            if fdinfo_cache is None:
+                fdinfo_cache = _sample_drm_fdinfo()
+            slot_key = slot or "default"
+            cur_clients = fdinfo_cache.get(slot_key) or fdinfo_cache.get("default") or {}
+            drm_state[slot_key] = {"ts": now_ts, "clients": cur_clients}
+            used_fdinfo = False
+            if isinstance(prev_drm, dict) and slot_key in prev_drm:
+                p_entry = prev_drm[slot_key]
+                dt = now_ts - float(p_entry.get("ts", 0))
+                p_clients = p_entry.get("clients") or {}
+                if 0.05 < dt <= 15.0:
+                    delta_ns = 0
+                    for k, ns2 in cur_clients.items():
+                        ns1 = p_clients.get(k)
+                        if ns1 is not None and ns2 > ns1:
+                            delta_ns += (ns2 - ns1)
+                    pct = max(0, min(100, round(100.0 * delta_ns / (dt * 1e9))))
+                    used_fdinfo = True
+            if not used_fdinfo:
+                # Fallback on very first tick before a previous fdinfo sample exists
+                cur_f = read_text(os.path.join(card, "gt_act_freq_mhz")) or read_text(os.path.join(card, "gt_cur_freq_mhz"))
+                min_f = read_text(os.path.join(card, "gt_min_freq_mhz"), "300")
+                max_f = read_text(os.path.join(card, "gt_max_freq_mhz"), "1050")
+                if cur_f.isdigit() and max_f.isdigit():
+                    c, lo, hi = int(cur_f), int(min_f) if min_f.isdigit() else 300, max(1, int(max_f))
+                    if hi > lo:
+                        pct = max(0, min(100, round(100.0 * max(0, c - lo) / (hi - lo))))
 
         # Temp from device hwmon or thermal package
         temp = 0
@@ -260,7 +319,7 @@ def collect_gpus():
 
     if not gpus:
         gpus.append({"name": "Integrated GPU", "pct": 0, "temp": 0, "vramText": "Shared", "vramFrac": 0.0})
-    return gpus
+    return gpus, drm_state
 
 
 def collect_disks():
@@ -431,12 +490,13 @@ def main():
     prev = load_state()
     want_ping = "--ping" in sys.argv
     cpu = collect_cpu(prev)
+    gpus, gpu_drm = collect_gpus(prev, now)
     net = collect_net(prev, now)
     ping = collect_ping(prev, now, want_ping)
     procs = collect_procs()
     payload = {
         "cpu": {k: v for k, v in cpu.items() if k != "_state"},
-        "gpus": collect_gpus(),
+        "gpus": gpus,
         "disks": collect_disks(),
         "net": {k: v for k, v in net.items() if k != "_state"},
         "power": collect_power(),
@@ -444,7 +504,7 @@ def main():
         "topCpuProcs": procs["topCpu"],
         "topMemProcs": procs["topMem"],
     }
-    save_state({"cpu": cpu["_state"], "net": net["_state"], "ping": ping})
+    save_state({"cpu": cpu["_state"], "net": net["_state"], "ping": ping, "gpu_drm": gpu_drm})
     print(json.dumps(payload))
 
 
