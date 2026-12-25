@@ -65,16 +65,18 @@ Item {
     property vector4d bMeta4: Qt.vector4d(0, 0, 0, 0)
     property vector4d bMeta5: Qt.vector4d(0, 0, 0, 0)
 
-    function fract(v) { return v - Math.floor(v); }
-    // Exact match with h21(vec2) in star_constellation.frag
-    function h21(px, py) {
-        let x = fract(px * 123.34);
-        let y = fract(py * 456.21);
-        const d = x * (x + 45.32) + y * (y + 45.32);
-        x += d;
-        y += d;
-        return fract(x * y);
+    // Exact 12-bit modular arithmetic matching star_constellation.frag bit-for-bit across float32/float64.
+    function mod4096(x) { return x - 4096.0 * Math.floor(x * 0.000244140625); }
+    function starHashInt(c, r, salt) {
+        let h = mod4096(c * 197.0 + r * 733.0 + salt * 1361.0 + 577.0);
+        h = mod4096(mod4096(h * h) + h * 1721.0 + 1373.0);
+        const hi = Math.floor(h * 0.015625);
+        const lo = h - hi * 64.0;
+        h = mod4096(lo * 1993.0 + hi * 541.0 + c * 31.0 + r * 67.0 + salt * 113.0 + 919.0);
+        h = mod4096(mod4096(h * h) + h * 1181.0 + 2749.0);
+        return h;
     }
+    function starHash(c, r, salt) { return starHashInt(c, r, salt) * 0.000244140625; }
     function lerp(a, b, t) { return a + (b - a) * t; }
     function easeOutQuart(t) { const u = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - u, 4); }
 
@@ -87,22 +89,23 @@ Item {
         const rows = Math.max(4, Math.ceil(n / cols));
         const cw = w / cols;
         const ch = h / rows;
-        const targetFrac = Math.min(1.0, n / Math.max(1, cols * rows));
+        const totalCells = cols * rows;
+        const keepLimit = n * 4096;
 
         const list = [];
         let id = 0;
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
-                const keepRoll = h21(c + 31.7, r + 17.3);
-                if (keepRoll > targetFrac) continue;
-                const jx = h21(c + 7.1, r + 13.3);
-                const jy = h21(c + 19.3, r + 5.7);
-                const tierRoll = h21(c + 41.2, r + 2.9);
-                const dPhase = h21(c + 53.4, r + 8.2) * 6.283185;
-                const dSx = 0.22 + h21(c + 61.1, r + 3.3) * 0.30;
-                const dSy = 0.20 + h21(c + 67.9, r + 14.1) * 0.30;
-                const dAx = 3.0 + h21(c + 71.5, r + 29.4) * 7.5;
-                const dAy = 3.0 + h21(c + 79.2, r + 37.6) * 7.5;
+                const keepInt = starHashInt(c, r, 0);
+                if (keepInt * totalCells >= keepLimit) continue;
+                const jx = starHash(c, r, 1);
+                const jy = starHash(c, r, 2);
+                const tierRoll = starHash(c, r, 3);
+                const dPhase = starHash(c, r, 4) * 6.283185;
+                const dSx = 0.22 + starHash(c, r, 5) * 0.30;
+                const dSy = 0.20 + starHash(c, r, 6) * 0.30;
+                const dAx = 3.0 + starHash(c, r, 7) * 7.5;
+                const dAy = 3.0 + starHash(c, r, 8) * 7.5;
                 const ax = (c + 0.16 + jx * 0.68) * cw;
                 const ay = (r + 0.16 + jy * 0.68) * ch;
                 list.push({ id: id++, ax: ax, ay: ay, x: ax, y: ay, dPhase: dPhase, dSx: dSx, dSy: dSy, dAx: dAx, dAy: dAy, tier: tierRoll });

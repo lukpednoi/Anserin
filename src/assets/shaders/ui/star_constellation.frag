@@ -45,6 +45,26 @@ float h21(vec2 p) {
     return fract(p.x * p.y);
 }
 
+// Exact 12-bit modular arithmetic in float32/float64 (all intermediates are exact integers < 2^24;
+// power-of-two scaling 2^-12 and 2^-6 avoids rcp/FMA divergence between GLSL and JS).
+float mod4096(float x) {
+    return x - 4096.0 * floor(x * 0.000244140625);
+}
+
+float starHashInt(float c, float r, float salt) {
+    float h = mod4096(c * 197.0 + r * 733.0 + salt * 1361.0 + 577.0);
+    h = mod4096(mod4096(h * h) + h * 1721.0 + 1373.0);
+    float hi = floor(h * 0.015625);
+    float lo = h - hi * 64.0;
+    h = mod4096(lo * 1993.0 + hi * 541.0 + c * 31.0 + r * 67.0 + salt * 113.0 + 919.0);
+    h = mod4096(mod4096(h * h) + h * 1181.0 + 2749.0);
+    return h;
+}
+
+float starHash(float c, float r, float salt) {
+    return starHashInt(c, r, salt) * 0.000244140625;
+}
+
 // Signed distance to a rounded box whose screen-touching edge stays flat (0 radius)
 float edgePanelSdf(vec2 p, vec2 sz, float r, float isRight) {
     float rr = clamp(r, 0.0, min(sz.x, sz.y) * 0.5);
@@ -278,22 +298,21 @@ void main() {
         for (int dx = -1; dx <= 1; dx++) {
             float c = baseC + float(dx);
             if (c < 0.0 || c >= cols) continue;
-            vec2 cellId = vec2(c, r);
-            float keepRoll = h21(cellId + vec2(31.7, 17.3));
-            float jx = h21(cellId + vec2(7.1, 13.3));
-            float jy = h21(cellId + vec2(19.3, 5.7));
-            float tierRoll = h21(cellId + vec2(41.2, 2.9));
-            float phase = h21(cellId + vec2(11.7, 23.1)) * 6.283185;
-            float dPhase = h21(cellId + vec2(53.4, 8.2)) * 6.283185;
-            float dSx = 0.22 + h21(cellId + vec2(61.1, 3.3)) * 0.30;
-            float dSy = 0.20 + h21(cellId + vec2(67.9, 14.1)) * 0.30;
-            float dAx = 3.0 + h21(cellId + vec2(71.5, 29.4)) * 7.5;
-            float dAy = 3.0 + h21(cellId + vec2(79.2, 37.6)) * 7.5;
-            float tintMix = h21(cellId + vec2(83.7, 47.1));
+            float keepInt = starHashInt(c, r, 0.0);
+            // Exact integer keep test matching JS (avoids float32/float64 division boundary mismatches)
+            if (keepInt * (cols * rows) >= uParams.y * 4096.0) continue;
 
-            // Keep exact target fraction of cells when grid > starCount
-            float targetFrac = clamp(uParams.y / max(1.0, cols * rows), 0.0, 1.0);
-            if (keepRoll > targetFrac) continue;
+            float keepRoll = keepInt * 0.000244140625;
+            float jx = starHash(c, r, 1.0);
+            float jy = starHash(c, r, 2.0);
+            float tierRoll = starHash(c, r, 3.0);
+            float dPhase = starHash(c, r, 4.0) * 6.283185;
+            float dSx = 0.22 + starHash(c, r, 5.0) * 0.30;
+            float dSy = 0.20 + starHash(c, r, 6.0) * 0.30;
+            float dAx = 3.0 + starHash(c, r, 7.0) * 7.5;
+            float dAy = 3.0 + starHash(c, r, 8.0) * 7.5;
+            float phase = starHash(c, r, 9.0) * 6.283185;
+            float tintMix = starHash(c, r, 10.0);
 
             float ax = (c + 0.16 + jx * 0.68) * cw;
             float ay = (r + 0.16 + jy * 0.68) * ch;
