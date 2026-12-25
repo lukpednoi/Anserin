@@ -101,10 +101,10 @@ Item {
         if (!root.engine) return slot === 0 ? root.snapshotUrl : "";
         const e = root.engine;
         if (slot === 0) {
-            if (e.isVideoA) return root.snapshotUrl;
+            if (e.isVideoA || e.isAnserinA) return root.snapshotUrl;
             return e.pathA !== "" ? "file://" + e.pathA : "";
         }
-        if (e.isVideoB) return root.snapshotUrl;
+        if (e.isVideoB || e.isAnserinB) return root.snapshotUrl;
         return e.pathB !== "" ? "file://" + e.pathB : "";
     }
 

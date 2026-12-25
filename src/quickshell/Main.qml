@@ -27,8 +27,12 @@ PanelWindow {
         sequence: "Escape"
         context: Qt.WindowShortcut
         enabled: masterWindow.isVisible && !masterWindow.isClosing && masterWindow.openModalCount === 0 && !masterWindow.shortcutListening
-        // Esc closes the lock screen's Select first (lockPicker), the Control Center under it stays
-        onActivated: { if (lockPicker.active) Wallpaper.closeLockPicker(); else switchWidget("hidden", ""); }
+        // Esc closes the Anserin wallpaper settings or lock screen's Select first, keeping the underlying panel open
+        onActivated: {
+            if (anserinSettingsOverlay.active) AnserinWallpapers.closeSettings();
+            else if (lockPicker.active) Wallpaper.closeLockPicker();
+            else switchWidget("hidden", "");
+        }
     }
 
     function resolveTargetScreen() {
@@ -98,7 +102,7 @@ PanelWindow {
     property int openModalCount: 0
     property bool shortcutListening: false
     property bool pinnedByKey: false
-    readonly property bool needsPopupInput: lockPicker.active || openModalCount > 0
+    readonly property bool needsPopupInput: lockPicker.active || anserinSettingsOverlay.active || openModalCount > 0
 
     readonly property bool hostEdgeTriggers: !masterWindow.isVisible && !ScreenEdges.modern && !Config.sessionLocked
         && !masterWindow.isFullscreenActive && !LauncherController.isVisible && !ClipboardController.isVisible
@@ -221,6 +225,15 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    Loader {
+        id: anserinSettingsOverlay
+        active: AnserinWallpapers.settingsOpen && masterWindow.isVisible && !masterWindow.isClosing
+        onActiveChanged: if (!active && AnserinWallpapers.settingsOpen) Qt.callLater(() => { if (!anserinSettingsOverlay.active && AnserinWallpapers.settingsOpen) AnserinWallpapers.closeSettings(); })
+        anchors.fill: parent
+        z: 999
+        source: active ? Qt.resolvedUrl("features/wallpaper/AnserinWallpaperSettings.qml") : ""
     }
 
     property var widgetCache: ({})

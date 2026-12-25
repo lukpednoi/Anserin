@@ -394,15 +394,16 @@ Item {
         id: autoHideTimer
         // a little longer while the pointer has not reached the panel yet (it is still on the screen edge)
         interval: root.hoverSeen ? root.autoHideDelay : root.autoHideDelay + 2500
-        // not while opened by keybind or typing in a field
+        // not while opened by keybind, typing in a field, or editing Anserin wallpaper settings
         running: root.visible && root.autoHideEnabled && !root.pinnedByKey && !root.pointerIn && !closeSequence.running && !root.popupOpen && !PanelLayout.bubbleFull
+                 && !AnserinWallpapers.settingsOpen
                  && !root.fileTyping
                  && !root.pageTyping
                  && !(root.page === root.launcherPageIndex && root.launcherTyping)
         onTriggered: {
             if (typeof masterWindow === "undefined" || !masterWindow.switchWidget) return;
             masterWindow.checkPointerOnEdge("left", onEdge => {
-                if (root.pointerIn || root.popupOpen || !root.visible) return;
+                if (root.pointerIn || root.popupOpen || AnserinWallpapers.settingsOpen || !root.visible) return;
                 if (onEdge) autoHideTimer.restart(); else masterWindow.switchWidget("hidden", "");
             });
         }

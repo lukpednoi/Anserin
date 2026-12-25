@@ -94,8 +94,10 @@ Item {
         const engines = Object.keys(root.engines).filter(k => screenName === "all" || k === screenName).map(k => root.engines[k]);
         if (engines.length > 0 && engines.every(e => e && e.currentWallpaperPath === clean)) { emit(); return; }
         const isVid = /\.(mp4|mkv|mov|webm)$/i.test(clean);
+        const isAnserin = AnserinWallpapers.isAnserinPath(clean);
         const matugen = Matugen.isMatugenTheme();
-        if (matugen && !isVid) Matugen.generate(clean);
+        const matugenSrc = isAnserin ? AnserinWallpapers.previewPathFor(clean) : clean;
+        if (matugen && !isVid && matugenSrc !== "") Matugen.generate(matugenSrc);
         ThemeReveal.run(emit, { wallpaper: true, colors: matugen, deferred: matugen && !isVid });
     }
 

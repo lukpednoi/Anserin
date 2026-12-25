@@ -43,6 +43,7 @@ Item {
         return e && e.thumbUrl ? String(e.thumbUrl) : "";
     }
     readonly property bool isVideo: (itemIsVideoRaw !== undefined && itemIsVideoRaw !== null) ? !!itemIsVideoRaw : (safeFileName.toLowerCase().match(/\.(mp4|mkv|mov|webm)$/) !== null || safeFileName.startsWith("000_"))
+    readonly property bool isAnserin: AnserinWallpapers.isAnserinPath(safeFileName) || (hostWin && hostWin.currentFilter === "Anserin")
 
     readonly property bool isCurrent: ListView.isCurrentItem && hostWin && !hostWin.isScrollingBlocked
     readonly property bool isFakeSelected: hostWin && hostWin.isScrollingBlocked && itemIndex === 0
@@ -261,6 +262,45 @@ Item {
                     enabled: delegateRoot.hostWin ? !delegateRoot.hostWin.isApplying : false
                     cursorShape: Qt.PointingHandCursor
                     onClicked: { if (delegateRoot.hostWin) delegateRoot.hostWin.toggleFavorite(delegateRoot.safeFileName); }
+                }
+            }
+
+            Rectangle {
+                id: gearButton
+                visible: delegateRoot.isAnserin && delegateRoot.isCurrent
+                anchors.right: parent ? parent.right : undefined
+                anchors.top: parent ? parent.top : undefined
+                anchors.rightMargin: delegateRoot.hostWin ? delegateRoot.hostWin.s(14) : 14
+                anchors.topMargin: delegateRoot.hostWin ? delegateRoot.hostWin.s(12) : 12
+                width: delegateRoot.hostWin ? delegateRoot.hostWin.s(34) : 34
+                height: width
+                radius: width / 2
+                color: gearMouse.containsMouse ? ThemeBackend.mauve : Qt.rgba(8 / 255, 12 / 255, 20 / 255, 0.78)
+                border.width: 1
+                border.color: gearMouse.containsMouse ? ThemeBackend.mauve : Qt.rgba(1, 1, 1, 0.25)
+                scale: gearMouse.pressed ? 0.9 : (gearMouse.containsMouse ? 1.12 : 1.0)
+                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutQuint } }
+                Behavior on color { ColorAnimation { duration: 150 } }
+                transform: Matrix4x4 { property real s: -(delegateRoot.hostWin ? delegateRoot.hostWin.skewFactor : 0); matrix: Qt.matrix4x4(1, s, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰒓"
+                    font.family: ThemeBackend.iconFont
+                    font.pixelSize: Math.round(delegateRoot.hostWin ? delegateRoot.hostWin.s(18) : 18)
+                    color: gearMouse.containsMouse ? ThemeBackend.crust : ThemeBackend.onScrim
+                }
+
+                MouseArea {
+                    id: gearMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: delegateRoot.hostWin ? !delegateRoot.hostWin.isApplying : false
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Sounds.playSfx("reusables/clickbutton/click.wav");
+                        if (delegateRoot.hostWin) delegateRoot.hostWin.openAnserinSettings(delegateRoot.safeFileName);
+                    }
                 }
             }
 

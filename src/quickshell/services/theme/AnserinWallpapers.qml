@@ -1,0 +1,350 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../../"
+
+// Registry and persistent settings store for custom *.Anserin interactive wallpapers.
+// Scans built-in src/assets/wallpapers/anserin/*.Anserin plus user *.Anserin manifests
+// in wallpaperDir (and wallpaperDir/Anserin).
+Scope {
+    id: root
+
+    readonly property string builtInDir: Caching.anserinDir + "/assets/wallpapers/anserin"
+    readonly property string userWallpaperDir: {
+        const _r = Config.rawSettings;
+        return Config.getSetting("wallpaperDir", "") || Config.getSetting("wallpaper_dir", "")
+            || Quickshell.env("WALLPAPER_DIR") || (Quickshell.env("HOME") + "/Pictures/Wallpapers");
+    }
+
+    readonly property var eyeDefaults: ({
+        preset: "original",
+        scale: 1.0,
+        cellSize: 11,
+        pupilBase: 0.24,
+        gazeSens: 1.0,
+        glow: 0.65,
+        autoBlink: true,
+        saccades: true,
+        pupilReact: true
+    })
+
+    readonly property var presetOrder: ["original", "crimson", "emerald", "amber", "violet"]
+    readonly property var eyePresets: ({
+        original: {
+            name: "Original",
+            swatch: "#5ef5e8",
+            scleraHi:  Qt.vector4d(252/255, 247/255, 190/255, 1),
+            scleraMid: Qt.vector4d(222/255, 232/255, 198/255, 1),
+            scleraLo:  Qt.vector4d(78/255,  148/255, 224/255, 1),
+            scleraRim: Qt.vector4d(28/255,  64/255,  176/255, 1),
+            irisInner: Qt.vector4d(148/255, 255/255, 234/255, 1),
+            irisMid:   Qt.vector4d(62/255,  234/255, 246/255, 1),
+            irisOuter: Qt.vector4d(44/255,  106/255, 250/255, 1),
+            limbal:    Qt.vector4d(22/255,  46/255,  148/255, 1),
+            specTint:  Qt.vector4d(255/255, 252/255, 214/255, 1),
+            glowRgb:   Qt.vector4d(32/255,  112/255, 245/255, 1)
+        },
+        crimson: {
+            name: "Crimson",
+            swatch: "#ff4b5c",
+            scleraHi:  Qt.vector4d(250/255, 238/255, 218/255, 1),
+            scleraMid: Qt.vector4d(222/255, 190/255, 184/255, 1),
+            scleraLo:  Qt.vector4d(156/255, 48/255,  72/255,  1),
+            scleraRim: Qt.vector4d(78/255,  18/255,  34/255,  1),
+            irisInner: Qt.vector4d(255/255, 214/255, 136/255, 1),
+            irisMid:   Qt.vector4d(255/255, 76/255,  86/255,  1),
+            irisOuter: Qt.vector4d(188/255, 26/255,  52/255,  1),
+            limbal:    Qt.vector4d(86/255,  10/255,  28/255,  1),
+            specTint:  Qt.vector4d(255/255, 244/255, 228/255, 1),
+            glowRgb:   Qt.vector4d(220/255, 32/255,  56/255,  1)
+        },
+        emerald: {
+            name: "Emerald",
+            swatch: "#38f59a",
+            scleraHi:  Qt.vector4d(238/255, 252/255, 212/255, 1),
+            scleraMid: Qt.vector4d(192/255, 236/255, 200/255, 1),
+            scleraLo:  Qt.vector4d(48/255,  146/255, 114/255, 1),
+            scleraRim: Qt.vector4d(16/255,  72/255,  58/255,  1),
+            irisInner: Qt.vector4d(204/255, 255/255, 174/255, 1),
+            irisMid:   Qt.vector4d(54/255,  248/255, 158/255, 1),
+            irisOuter: Qt.vector4d(22/255,  156/255, 114/255, 1),
+            limbal:    Qt.vector4d(12/255,  68/255,  52/255,  1),
+            specTint:  Qt.vector4d(244/255, 255/255, 234/255, 1),
+            glowRgb:   Qt.vector4d(26/255,  204/255, 128/255, 1)
+        },
+        amber: {
+            name: "Amber",
+            swatch: "#ffbe48",
+            scleraHi:  Qt.vector4d(254/255, 244/255, 208/255, 1),
+            scleraMid: Qt.vector4d(234/255, 210/255, 166/255, 1),
+            scleraLo:  Qt.vector4d(164/255, 96/255,  46/255,  1),
+            scleraRim: Qt.vector4d(84/255,  38/255,  16/255,  1),
+            irisInner: Qt.vector4d(255/255, 246/255, 168/255, 1),
+            irisMid:   Qt.vector4d(255/255, 178/255, 52/255,  1),
+            irisOuter: Qt.vector4d(198/255, 84/255,  24/255,  1),
+            limbal:    Qt.vector4d(92/255,  32/255,  10/255,  1),
+            specTint:  Qt.vector4d(255/255, 250/255, 224/255, 1),
+            glowRgb:   Qt.vector4d(235/255, 138/255, 28/255,  1)
+        },
+        violet: {
+            name: "Violet",
+            swatch: "#b884ff",
+            scleraHi:  Qt.vector4d(246/255, 238/255, 254/255, 1),
+            scleraMid: Qt.vector4d(208/255, 196/255, 240/255, 1),
+            scleraLo:  Qt.vector4d(104/255, 72/255,  196/255, 1),
+            scleraRim: Qt.vector4d(46/255,  24/255,  118/255, 1),
+            irisInner: Qt.vector4d(228/255, 206/255, 255/255, 1),
+            irisMid:   Qt.vector4d(178/255, 118/255, 255/255, 1),
+            irisOuter: Qt.vector4d(98/255,  52/255,  228/255, 1),
+            limbal:    Qt.vector4d(44/255,  20/255,  126/255, 1),
+            specTint:  Qt.vector4d(250/255, 244/255, 255/255, 1),
+            glowRgb:   Qt.vector4d(148/255, 76/255,  245/255, 1)
+        }
+    })
+
+    readonly property var scorpionDefaults: ({
+        preset: "blue",
+        colorCycle: false,
+        codeBg: true,
+        codeScroll: true,
+        codeSpotlight: true,
+        scale: 1.0,
+        cellSize: 7,
+        crawlSpeed: 1.0,
+        codeBright: 0.75,
+        glow: 0.90
+    })
+
+    readonly property var scorpionPresetOrder: ["blue", "violet", "cyan", "green", "crimson", "gold"]
+    readonly property var scorpionPresets: ({
+        blue:    { name: "Blue",    hue: 234, sat: 96, swatch: "#5274ff" },
+        violet:  { name: "Violet",  hue: 266, sat: 95, swatch: "#9f5cff" },
+        cyan:    { name: "Cyan",    hue: 192, sat: 96, swatch: "#3be3ff" },
+        green:   { name: "Toxic",   hue: 142, sat: 94, swatch: "#42ff8c" },
+        crimson: { name: "Crimson", hue: 348, sat: 96, swatch: "#ff3b5c" },
+        gold:    { name: "Solar",   hue: 56,  sat: 96, swatch: "#ffe642" }
+    })
+
+    // Built-in fallback entries so the UI renders immediately without waiting for scan I/O
+    function defaultBuiltInItems() {
+        const eyeFp = builtInDir + "/ASCII-Eye.Anserin";
+        const eyePp = builtInDir + "/ascii-eye-preview.png";
+        const scorpFp = builtInDir + "/ASCII-Scorpion.Anserin";
+        const scorpPp = builtInDir + "/ascii-scorpion-preview.png";
+        return [{
+            id: "ascii-eye",
+            name: "ASCII Eye",
+            engine: "ascii-eye",
+            fileName: "ASCII-Eye.Anserin",
+            filePath: eyeFp,
+            previewPath: eyePp,
+            previewUrl: "file://" + eyePp,
+            accent: "#5ef5e8",
+            defaults: eyeDefaults,
+            builtIn: true
+        }, {
+            id: "ascii-scorpion",
+            name: "ASCII Scorpion",
+            engine: "ascii-scorpion",
+            fileName: "ASCII-Scorpion.Anserin",
+            filePath: scorpFp,
+            previewPath: scorpPp,
+            previewUrl: "file://" + scorpPp,
+            accent: "#5274ff",
+            defaults: scorpionDefaults,
+            builtIn: true
+        }];
+    }
+
+    property var items: defaultBuiltInItems()
+    property int revision: 0
+
+    // Gear settings overlay state
+    property bool settingsOpen: false
+    property string settingsTargetId: ""
+    property string settingsTargetPath: ""
+    property string settingsScreenName: ""
+
+    // Incremented to trigger an immediate blink on active ASCII Eye wallpaper instances
+    property int blinkNonce: 0
+    function triggerBlink() { blinkNonce++; }
+
+    // Emitted on left-click over empty desktop for interactive .Anserin wallpapers (e.g. Scorpion tail strike)
+    signal desktopClicked(string screenName, real x, real y)
+    function triggerDesktopClick(screenName, x, y) {
+        desktopClicked(screenName || "", x, y);
+    }
+
+    // Incremented to dissolve all active cracks on ASCII Scorpion wallpaper instances
+    property int clearCracksNonce: 0
+    function triggerClearCracks() { clearCracksNonce++; }
+
+    function isAnserinPath(path) {
+        if (!path) return false;
+        return String(path).replace(/^file:\/\//, "").trim().toLowerCase().endsWith(".anserin");
+    }
+
+    function findByPath(path) {
+        if (!path) return null;
+        const clean = String(path).replace(/^file:\/\//, "").trim();
+        const base = clean.split("/").pop().toLowerCase();
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (it.filePath === clean || it.fileName.toLowerCase() === base || it.id.toLowerCase() === base.replace(/\.anserin$/, "")) {
+                return it;
+            }
+        }
+        return null;
+    }
+
+    function findById(id) {
+        if (!id) return null;
+        const k = String(id).toLowerCase();
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].id.toLowerCase() === k) return items[i];
+        }
+        return null;
+    }
+
+    function resolveItem(pathOrId) {
+        return findByPath(pathOrId) || findById(pathOrId) || (items.length > 0 ? items[0] : null);
+    }
+
+    function previewPathFor(path) {
+        const it = findByPath(path);
+        return it && it.previewPath ? String(it.previewPath) : (builtInDir + "/ascii-eye-preview.png");
+    }
+
+    function engineFor(path) {
+        const it = findByPath(path);
+        return it && it.engine ? String(it.engine) : "ascii-eye";
+    }
+
+    function idFor(path) {
+        const it = findByPath(path);
+        return it && it.id ? String(it.id) : "ascii-eye";
+    }
+
+    function _defaultsForItem(it) {
+        const eng = it && it.engine ? String(it.engine) : "ascii-eye";
+        const engineDefs = eng === "ascii-scorpion" ? scorpionDefaults : eyeDefaults;
+        return Object.assign({}, engineDefs, it && it.defaults ? it.defaults : {});
+    }
+
+    function settingsFor(idOrPath) {
+        const _r = Config.rawSettings;
+        const _rev = root.revision;
+        const it = resolveItem(idOrPath);
+        const id = it ? it.id : "ascii-eye";
+        const base = _defaultsForItem(it);
+        const saved = Config.getSetting("wallpaper.anserin." + id, null);
+        if (saved && typeof saved === "object") return Object.assign(base, saved);
+        return base;
+    }
+
+    function setParam(idOrPath, key, value) {
+        const it = resolveItem(idOrPath);
+        const id = it ? it.id : "ascii-eye";
+        Config.setSetting("wallpaper.anserin." + id + "." + key, value);
+        root.revision++;
+    }
+
+    function reset(idOrPath) {
+        const it = resolveItem(idOrPath);
+        const id = it ? it.id : "ascii-eye";
+        const defs = _defaultsForItem(it);
+        Config.setSetting("wallpaper.anserin." + id, defs);
+        root.revision++;
+    }
+
+    function openSettings(pathOrId, screenName) {
+        const it = resolveItem(pathOrId);
+        if (!it) return;
+        settingsTargetId = it.id;
+        settingsTargetPath = it.filePath;
+        settingsScreenName = screenName || "";
+        settingsOpen = true;
+    }
+
+    function closeSettings() {
+        settingsOpen = false;
+    }
+
+    function refresh() {
+        if (scanner.running) scanner.running = false;
+        scanner.running = true;
+    }
+
+    onUserWallpaperDirChanged: refresh()
+    Component.onCompleted: refresh()
+
+    // Scans built-in + user *.Anserin JSON manifests
+    Process {
+        id: scanner
+        running: false
+        command: [
+            "python3", "-c",
+            "import json, os, sys\n" +
+            "dirs = [(sys.argv[1], True), (sys.argv[2], False), (os.path.join(sys.argv[2], 'Anserin'), False), (os.path.join(sys.argv[2], 'anserin'), False)]\n" +
+            "out = []\n" +
+            "seen_paths = set()\n" +
+            "seen_ids = set()\n" +
+            "fallback_prev = os.path.join(sys.argv[1], 'ascii-eye-preview.png')\n" +
+            "for d, builtin in dirs:\n" +
+            "    if not d or not os.path.isdir(d): continue\n" +
+            "    try:\n" +
+            "        entries = sorted(os.scandir(d), key=lambda e: e.name.lower())\n" +
+            "    except OSError:\n" +
+            "        continue\n" +
+            "    for e in entries:\n" +
+            "        if not e.name.lower().endswith('.anserin'): continue\n" +
+            "        fp = os.path.abspath(e.path)\n" +
+            "        if fp in seen_paths: continue\n" +
+            "        manifest = fp if e.is_file() else os.path.join(fp, 'manifest.json')\n" +
+            "        if not os.path.isfile(manifest): continue\n" +
+            "        try:\n" +
+            "            data = json.load(open(manifest, 'r', encoding='utf-8'))\n" +
+            "        except Exception:\n" +
+            "            continue\n" +
+            "        if not isinstance(data, dict): continue\n" +
+            "        wid = str(data.get('id') or os.path.splitext(e.name)[0]).strip()\n" +
+            "        if not wid or wid.lower() in seen_ids: continue\n" +
+            "        prev = str(data.get('preview') or '').strip()\n" +
+            "        base_dir = os.path.dirname(manifest)\n" +
+            "        if prev and not os.path.isabs(prev):\n" +
+            "            prev = os.path.abspath(os.path.join(base_dir, prev))\n" +
+            "        if not prev or not os.path.isfile(prev):\n" +
+            "            prev = fallback_prev if os.path.isfile(fallback_prev) else ''\n" +
+            "        seen_paths.add(fp)\n" +
+            "        seen_ids.add(wid.lower())\n" +
+            "        out.append({\n" +
+            "            'id': wid,\n" +
+            "            'name': str(data.get('name') or wid),\n" +
+            "            'engine': str(data.get('engine') or 'ascii-eye'),\n" +
+            "            'fileName': e.name,\n" +
+            "            'filePath': fp,\n" +
+            "            'previewPath': prev,\n" +
+            "            'previewUrl': ('file://' + prev) if prev else '',\n" +
+            "            'accent': str(data.get('accent') or '#5ef5e8'),\n" +
+            "            'defaults': data.get('defaults') if isinstance(data.get('defaults'), dict) else {},\n" +
+            "            'builtIn': builtin\n" +
+            "        })\n" +
+            "print(json.dumps(out))\n",
+            root.builtInDir,
+            root.userWallpaperDir
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = (this.text || "").trim();
+                if (!raw) return;
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        root.items = parsed;
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+}

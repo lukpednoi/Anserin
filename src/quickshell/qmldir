@@ -51,6 +51,7 @@ singleton Scaler 1.0 services/theme/Scaler.qml
 singleton ThemeBackend 1.0 services/theme/ThemeBackend.qml
 singleton ThemeReveal 1.0 services/theme/ThemeReveal.qml
 singleton Wallpaper 1.0 services/theme/Wallpaper.qml
+singleton AnserinWallpapers 1.0 services/theme/AnserinWallpapers.qml
 
 singleton Caffeine 1.0 services/environment/Caffeine.qml
 singleton BlueLight 1.0 services/environment/BlueLight.qml

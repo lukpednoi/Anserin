@@ -39,6 +39,7 @@ FocusScope {
                 required property var model
                 readonly property string fileName: String(model.fileName || "")
                 readonly property bool video: !!model.isVideo
+                readonly property bool isAnserin: !!model.isAnserin || AnserinWallpapers.isAnserinPath(fileName)
                 readonly property var entry: root.browser.thumbLookup[fileName] || ({})
                 readonly property string thumbnail: String(model.posterUrl || entry.posterUrl || (video ? "" : entry.thumbUrl || model.fileUrl || entry.fileUrl || ""))
                 objectName: "orbit-wallpaper-tile-" + index
@@ -86,12 +87,45 @@ FocusScope {
                         onClicked: root.browser.toggleFavorite(tile.fileName)
                     }
                 }
+                Rectangle {
+                    visible: tile.isAnserin
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.rightMargin: root.browser.s(12)
+                    anchors.topMargin: root.browser.s(12)
+                    width: root.browser.s(28); height: width; radius: width / 2
+                    color: gridGearMouse.containsMouse ? ThemeBackend.mauve : Qt.rgba(8 / 255, 12 / 255, 20 / 255, 0.78)
+                    border.width: 1
+                    border.color: gridGearMouse.containsMouse ? ThemeBackend.mauve : Qt.rgba(1, 1, 1, 0.25)
+                    opacity: (tileHover.hovered || gridGearMouse.containsMouse || root.browser.targetWallName === tile.fileName) ? 1 : 0.72
+                    scale: gridGearMouse.pressed ? 0.9 : (gridGearMouse.containsMouse ? 1.12 : 1.0)
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutQuint } }
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰒓"
+                        font.family: ThemeBackend.iconFont
+                        font.pixelSize: Math.round(root.browser.s(15))
+                        color: gridGearMouse.containsMouse ? ThemeBackend.crust : ThemeBackend.onScrim
+                    }
+                    MouseArea {
+                        id: gridGearMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: !root.browser.isApplying
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Sounds.playSfx("reusables/clickbutton/click.wav");
+                            root.browser.openAnserinSettings(tile.fileName);
+                        }
+                    }
+                }
             }
         }
         Text {
             visible: !root.browser.isLoading && root.browser.browseModel.count === 0
             Layout.fillWidth: true
-            text: root.browser.currentFilter === "Video" ? "No videos in this folder" : root.browser.currentFilter === "Favorites" ? "No favorites yet: press the star on a wallpaper" : "No wallpapers in this category"
+            text: root.browser.currentFilter === "Anserin" ? "No Anserin wallpapers yet" : root.browser.currentFilter === "Video" ? "No videos in this folder" : root.browser.currentFilter === "Favorites" ? "No favorites yet: press the star on a wallpaper" : "No wallpapers in this category"
             color: ThemeBackend.subtext0
             horizontalAlignment: Text.AlignHCenter
             font { family: ThemeBackend.fontFamily; pixelSize: root.browser.s(12) }
