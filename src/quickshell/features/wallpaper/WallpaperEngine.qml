@@ -541,7 +541,13 @@ ShellRoot {
                             anchors.fill: parent
                             active: barWindow.isAnserinA && barWindow.pathA !== ""
                             visible: barWindow.isAnserinA
-                            source: active ? Qt.resolvedUrl(AnserinWallpapers.engineFor(barWindow.pathA) === "ascii-scorpion" ? "AsciiScorpionWallpaper.qml" : "AsciiEyeWallpaper.qml") : ""
+                            source: {
+                                if (!active) return "";
+                                const eng = AnserinWallpapers.engineFor(barWindow.pathA);
+                                if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
+                                if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
+                                return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
+                            }
                             onLoaded: {
                                 if (!item) return;
                                 item.screen = barWindow.screen;
@@ -599,7 +605,13 @@ ShellRoot {
                             anchors.fill: parent
                             active: barWindow.isAnserinB && barWindow.pathB !== ""
                             visible: barWindow.isAnserinB
-                            source: active ? Qt.resolvedUrl(AnserinWallpapers.engineFor(barWindow.pathB) === "ascii-scorpion" ? "AsciiScorpionWallpaper.qml" : "AsciiEyeWallpaper.qml") : ""
+                            source: {
+                                if (!active) return "";
+                                const eng = AnserinWallpapers.engineFor(barWindow.pathB);
+                                if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
+                                if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
+                                return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
+                            }
                             onLoaded: {
                                 if (!item) return;
                                 item.screen = barWindow.screen;
@@ -667,6 +679,7 @@ ShellRoot {
                         property point lastPoint: Qt.point(0, 0)
                         property bool panning: false
                         property bool panAllowed: false
+                        property bool anserinHeld: false
                         // inf desktop: a box drawn with the right button opens a terminal of that size (drawn on an overlay)
                         property bool drawAllowed: false
                         property bool drawing: false
@@ -700,8 +713,15 @@ ShellRoot {
                             const useNativeZoom = !TerminalAppearance.infMaintenance;
                             panAllowed = !useNativeZoom && mouse.button === Qt.LeftButton && TerminalAppearance.infiniteActive;
                             drawAllowed = !useNativeZoom && mouse.button === Qt.RightButton && TerminalAppearance.infiniteActive;
+                            if (mouse.button === Qt.LeftButton && ((barWindow.activeLayer === 0 && barWindow.isAnserinA) || (barWindow.activeLayer === 1 && barWindow.isAnserinB))) {
+                                anserinHeld = true;
+                                AnserinWallpapers.triggerDesktopPress(barWindow.screen ? barWindow.screen.name : "", mouse.x, mouse.y);
+                            } else {
+                                anserinHeld = false;
+                            }
                         }
                         onPositionChanged: mouse => {
+                            lastPoint = Qt.point(mouse.x, mouse.y);
                             if (drawAllowed && (pressedButtons & Qt.RightButton)) {
                                 if (!drawing && Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) < 4) return;
                                 if (!drawing) DesktopMenuController.hide();
@@ -714,12 +734,20 @@ ShellRoot {
                             if (panning || Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) < 4) return;
                             // from here inf desktop's Lua pans the canvas (cursor hidden, no edge stop) until release
                             panning = true;
+                            if (anserinHeld) {
+                                anserinHeld = false;
+                                AnserinWallpapers.triggerDesktopRelease(barWindow.screen ? barWindow.screen.name : "", mouse.x, mouse.y, true);
+                            }
                             DesktopMenuController.hide();
                             TerminalAppearance.panBegin(barWindow.screen.name);
                         }
-                        onReleased: {
+                        onReleased: mouse => {
                             panAllowed = false;
                             TerminalAppearance.panEnd();
+                            if (anserinHeld) {
+                                anserinHeld = false;
+                                AnserinWallpapers.triggerDesktopRelease(barWindow.screen ? barWindow.screen.name : "", mouse.x, mouse.y, false);
+                            }
                             if (drawing) {
                                 drew = true;
                                 TerminalAppearance.spawnTerminal(barWindow.screen.x + drawBox.x, barWindow.screen.y + drawBox.y, drawBox.width, drawBox.height);
@@ -727,7 +755,16 @@ ShellRoot {
                             drawing = false;
                             drawAllowed = false;
                         }
-                        onCanceled: { panAllowed = false; drawAllowed = false; drawing = false; TerminalAppearance.panEnd(); }
+                        onCanceled: {
+                            panAllowed = false;
+                            drawAllowed = false;
+                            drawing = false;
+                            if (anserinHeld) {
+                                anserinHeld = false;
+                                AnserinWallpapers.triggerDesktopRelease(barWindow.screen ? barWindow.screen.name : "", lastPoint.x, lastPoint.y, true);
+                            }
+                            TerminalAppearance.panEnd();
+                        }
                         onClicked: mouse => {
                             if (panning || drew) return;
                             // right-click on the desktop: its menu (Open Redactor, Restart desktop, Lock screen)
