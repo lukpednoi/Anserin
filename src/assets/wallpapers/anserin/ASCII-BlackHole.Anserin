@@ -1,0 +1,20 @@
+{
+  "format": "anserin-wallpaper-v1",
+  "id": "ascii-blackhole",
+  "name": "ASCII Black Hole",
+  "engine": "ascii-blackhole",
+  "preview": "ascii-blackhole-preview.png",
+  "accent": "#f0f5ff",
+  "defaults": {
+    "preset": "white",
+    "scale": 1.0,
+    "cellSize": 9,
+    "dentDepth": 1.0,
+    "spinSpeed": 1.0,
+    "gridVis": 0.62,
+    "glow": 0.82,
+    "mouseDent": true,
+    "lensing": true,
+    "stars": true
+  }
+}

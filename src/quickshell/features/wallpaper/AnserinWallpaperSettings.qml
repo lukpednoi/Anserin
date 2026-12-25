@@ -12,10 +12,13 @@ Item {
     readonly property string targetId: itemMeta ? itemMeta.id : "ascii-eye"
     readonly property string targetEngine: itemMeta && itemMeta.engine ? String(itemMeta.engine) : "ascii-eye"
     readonly property bool isScorpion: targetEngine === "ascii-scorpion"
+    readonly property bool isBlackHole: targetEngine === "ascii-blackhole"
     readonly property string targetPath: itemMeta ? itemMeta.filePath : ""
     readonly property var cfg: AnserinWallpapers.settingsFor(targetId)
-    readonly property var activePresetOrder: isScorpion ? AnserinWallpapers.scorpionPresetOrder : AnserinWallpapers.presetOrder
-    readonly property var activePresets: isScorpion ? AnserinWallpapers.scorpionPresets : AnserinWallpapers.eyePresets
+    readonly property var activePresetOrder: isScorpion ? AnserinWallpapers.scorpionPresetOrder
+        : (isBlackHole ? AnserinWallpapers.blackHolePresetOrder : AnserinWallpapers.presetOrder)
+    readonly property var activePresets: isScorpion ? AnserinWallpapers.scorpionPresets
+        : (isBlackHole ? AnserinWallpapers.blackHolePresets : AnserinWallpapers.eyePresets)
     readonly property bool isCurrentWallpaper: {
         const paths = Wallpaper.screenWallpaperPaths || {};
         for (const k in paths) {
@@ -272,7 +275,7 @@ Item {
                         spacing: win.s(10)
 
                         Text {
-                            text: win.isScorpion ? "SCORPION & ASCII" : "GEOMETRY & ASCII"
+                            text: win.isScorpion ? "SCORPION & ASCII" : (win.isBlackHole ? "BLACK HOLE & SPACE" : "GEOMETRY & ASCII")
                             font.family: ThemeBackend.fontFamily
                             font.pixelSize: Math.round(win.s(10))
                             font.weight: Font.DemiBold
@@ -287,13 +290,20 @@ Item {
                                 { key: "crawlSpeed", label: "Crawl Speed",     min: 0.40, max: 1.80, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "codeBright", label: "Code Brightness", min: 0.15, max: 1.30, step: 0.05, suffix: "",    digits: 2 },
                                 { key: "glow",       label: "Neon Glow",       min: 0.00, max: 1.20, step: 0.05, suffix: "",    digits: 2 }
+                            ] : (win.isBlackHole ? [
+                                { key: "scale",     label: "Black Hole Scale", min: 0.60, max: 1.65, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "cellSize",  label: "ASCII Cell Size",  min: 6,    max: 16,   step: 1,    suffix: " px", digits: 0 },
+                                { key: "dentDepth", label: "Mouse Dent Depth", min: 0.25, max: 1.80, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "spinSpeed", label: "Disk Spin Speed",  min: 0.20, max: 2.40, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "gridVis",   label: "Spacetime Grid",   min: 0.00, max: 1.00, step: 0.02, suffix: "",    digits: 2 },
+                                { key: "glow",      label: "Ambient Glow",     min: 0.00, max: 1.00, step: 0.05, suffix: "",    digits: 2 }
                             ] : [
                                 { key: "scale",     label: "Eye Scale",        min: 0.55, max: 1.95, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "cellSize",  label: "ASCII Cell Size",  min: 8,    max: 20,   step: 1,    suffix: " px", digits: 0 },
                                 { key: "pupilBase", label: "Pupil Size",       min: 0.14, max: 0.36, step: 0.01, suffix: "",    digits: 2 },
                                 { key: "gazeSens",  label: "Gaze Sensitivity", min: 0.40, max: 1.60, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "glow",      label: "Ambient Glow",     min: 0.00, max: 1.00, step: 0.05, suffix: "",    digits: 2 }
-                            ]
+                            ])
 
                             Column {
                                 id: slRow
@@ -381,7 +391,7 @@ Item {
                         spacing: win.s(6)
 
                         Text {
-                            text: win.isScorpion ? "COLOR & BACKDROP" : "LIFE & MOTION"
+                            text: win.isScorpion ? "COLOR & BACKDROP" : (win.isBlackHole ? "GRAVITY & COSMOS" : "LIFE & MOTION")
                             font.family: ThemeBackend.fontFamily
                             font.pixelSize: Math.round(win.s(10))
                             font.weight: Font.DemiBold
@@ -395,11 +405,15 @@ Item {
                                 { key: "codeBg",        label: "Code Backdrop",    defOn: true  },
                                 { key: "codeScroll",    label: "Slow Scroll Code", defOn: true  },
                                 { key: "codeSpotlight", label: "Footpress & Glow", defOn: true  }
+                            ] : (win.isBlackHole ? [
+                                { key: "mouseDent", label: "Mouse Gravity Well",    defOn: true },
+                                { key: "lensing",   label: "Gravitational Lensing", defOn: true },
+                                { key: "stars",     label: "Stars & Cosmic Dust",   defOn: true }
                             ] : [
                                 { key: "autoBlink",  label: "Auto Blink",       defOn: true },
                                 { key: "saccades",   label: "Micro-Saccades",   defOn: true },
                                 { key: "pupilReact", label: "Pupil Reactivity", defOn: true }
-                            ]
+                            ])
                             Rectangle {
                                 id: tgItem
                                 required property var modelData
@@ -452,6 +466,7 @@ Item {
                         spacing: win.s(8)
 
                         Rectangle {
+                            visible: !win.isBlackHole
                             width: (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
                             color: blinkMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
                             border.width: 1; border.color: blinkMa.containsMouse ? win.accentCol : ThemeBackend.surface1
@@ -474,7 +489,7 @@ Item {
                         }
 
                         Rectangle {
-                            width: (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
+                            width: win.isBlackHole ? parent.width : (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
                             color: resetMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
                             border.width: 1; border.color: resetMa.containsMouse ? win.accentCol : ThemeBackend.surface1
                             Text {

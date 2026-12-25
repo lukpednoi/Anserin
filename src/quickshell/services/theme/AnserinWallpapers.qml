@@ -126,13 +126,93 @@ Scope {
         gold:    { name: "Solar",   hue: 56,  sat: 96, swatch: "#ffe642" }
     })
 
+    readonly property var blackHoleDefaults: ({
+        preset: "white",
+        scale: 1.0,
+        cellSize: 9,
+        dentDepth: 1.0,
+        spinSpeed: 1.0,
+        gridVis: 0.62,
+        glow: 0.82,
+        mouseDent: true,
+        lensing: true,
+        stars: true
+    })
+
+    readonly property var blackHolePresetOrder: ["white", "gargantua", "ice", "quasar", "crimson"]
+    readonly property var blackHolePresets: ({
+        white: {
+            name: "White",
+            swatch: "#f0f5ff",
+            coreHi:  Qt.vector4d(1.00, 1.00, 1.00, 1),
+            diskMid: Qt.vector4d(0.86, 0.92, 1.00, 1),
+            diskOut: Qt.vector4d(0.44, 0.54, 0.72, 1),
+            gridCol: Qt.vector4d(0.86, 0.92, 1.00, 1),
+            starCol: Qt.vector4d(0.88, 0.93, 1.00, 1),
+            glowCol: Qt.vector4d(0.72, 0.82, 0.99, 1)
+        },
+        gargantua: {
+            name: "Gargantua",
+            swatch: "#ffc46b",
+            coreHi:  Qt.vector4d(1.00, 0.98, 0.92, 1),
+            diskMid: Qt.vector4d(1.00, 0.74, 0.36, 1),
+            diskOut: Qt.vector4d(0.74, 0.32, 0.10, 1),
+            gridCol: Qt.vector4d(1.00, 0.84, 0.58, 1),
+            starCol: Qt.vector4d(1.00, 0.93, 0.80, 1),
+            glowCol: Qt.vector4d(0.96, 0.56, 0.22, 1)
+        },
+        ice: {
+            name: "Ice Void",
+            swatch: "#6ce8ff",
+            coreHi:  Qt.vector4d(0.96, 1.00, 1.00, 1),
+            diskMid: Qt.vector4d(0.44, 0.88, 1.00, 1),
+            diskOut: Qt.vector4d(0.14, 0.40, 0.84, 1),
+            gridCol: Qt.vector4d(0.56, 0.92, 1.00, 1),
+            starCol: Qt.vector4d(0.78, 0.95, 1.00, 1),
+            glowCol: Qt.vector4d(0.24, 0.66, 1.00, 1)
+        },
+        quasar: {
+            name: "Quasar",
+            swatch: "#c486ff",
+            coreHi:  Qt.vector4d(1.00, 0.95, 1.00, 1),
+            diskMid: Qt.vector4d(0.80, 0.54, 1.00, 1),
+            diskOut: Qt.vector4d(0.40, 0.16, 0.76, 1),
+            gridCol: Qt.vector4d(0.84, 0.68, 1.00, 1),
+            starCol: Qt.vector4d(0.92, 0.84, 1.00, 1),
+            glowCol: Qt.vector4d(0.58, 0.32, 0.98, 1)
+        },
+        crimson: {
+            name: "Crimson",
+            swatch: "#ff5f6e",
+            coreHi:  Qt.vector4d(1.00, 0.96, 0.93, 1),
+            diskMid: Qt.vector4d(1.00, 0.40, 0.44, 1),
+            diskOut: Qt.vector4d(0.60, 0.12, 0.20, 1),
+            gridCol: Qt.vector4d(1.00, 0.54, 0.60, 1),
+            starCol: Qt.vector4d(1.00, 0.86, 0.86, 1),
+            glowCol: Qt.vector4d(0.88, 0.22, 0.30, 1)
+        }
+    })
+
     // Built-in fallback entries so the UI renders immediately without waiting for scan I/O
     function defaultBuiltInItems() {
+        const bhFp = builtInDir + "/ASCII-BlackHole.Anserin";
+        const bhPp = builtInDir + "/ascii-blackhole-preview.png";
         const eyeFp = builtInDir + "/ASCII-Eye.Anserin";
         const eyePp = builtInDir + "/ascii-eye-preview.png";
         const scorpFp = builtInDir + "/ASCII-Scorpion.Anserin";
         const scorpPp = builtInDir + "/ascii-scorpion-preview.png";
         return [{
+            id: "ascii-blackhole",
+            name: "ASCII Black Hole",
+            engine: "ascii-blackhole",
+            fileName: "ASCII-BlackHole.Anserin",
+            filePath: bhFp,
+            previewPath: bhPp,
+            previewUrl: "file://" + bhPp,
+            accent: "#f0f5ff",
+            defaults: blackHoleDefaults,
+            builtIn: true
+        }, {
             id: "ascii-eye",
             name: "ASCII Eye",
             engine: "ascii-eye",
@@ -174,6 +254,16 @@ Scope {
     signal desktopClicked(string screenName, real x, real y)
     function triggerDesktopClick(screenName, x, y) {
         desktopClicked(screenName || "", x, y);
+    }
+
+    // Emitted on left-press / left-release over empty desktop (e.g. ASCII Black Hole hold-to-charge burst)
+    signal desktopPressed(string screenName, real x, real y)
+    function triggerDesktopPress(screenName, x, y) {
+        desktopPressed(screenName || "", x, y);
+    }
+    signal desktopReleased(string screenName, real x, real y, bool cancelled)
+    function triggerDesktopRelease(screenName, x, y, cancelled) {
+        desktopReleased(screenName || "", x, y, !!cancelled);
     }
 
     // Incremented to dissolve all active cracks on ASCII Scorpion wallpaper instances
@@ -228,7 +318,8 @@ Scope {
 
     function _defaultsForItem(it) {
         const eng = it && it.engine ? String(it.engine) : "ascii-eye";
-        const engineDefs = eng === "ascii-scorpion" ? scorpionDefaults : eyeDefaults;
+        const engineDefs = eng === "ascii-scorpion" ? scorpionDefaults
+            : (eng === "ascii-blackhole" ? blackHoleDefaults : eyeDefaults);
         return Object.assign({}, engineDefs, it && it.defaults ? it.defaults : {});
     }
 
