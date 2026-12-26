@@ -13,6 +13,7 @@ Item {
     required property Item host
     property real renderScale: 1
     property real pageScale: 1
+    readonly property bool frameless: Boolean(host && host.frameless)
 
     width: 625
     height: 565
@@ -27,10 +28,11 @@ Item {
         id: card
         anchors.fill: parent
         readonly property var st: musicState
-        color: st.cPageBg
+        color: stage.frameless ? "transparent" : st.cPageBg
 
         MinimalMusicBackdrop {
             anchors.fill: parent
+            visible: !stage.frameless
             st: card.st
         }
 

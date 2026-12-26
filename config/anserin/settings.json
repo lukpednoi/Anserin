@@ -13,6 +13,7 @@
     "border": "white",
     "workspace": "horizontal",
     "infiniteDesktop": {
+      "enabled": true,
       "toggleShortcut": "SUPER + CTRL",
       "panMode": "anserin",
       "panKeys": "SUPER + ALT",

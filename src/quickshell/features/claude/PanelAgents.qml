@@ -11,6 +11,7 @@ Item {
     required property var stage
 
     property string agent: "claude"
+    property bool skipIntro: false
     property bool claudeUsed: false
     property bool agUsed: false
     property bool agentsOpen: false          // the AGENTS card, the same in both Studios
@@ -23,13 +24,16 @@ Item {
 
     FileView { id: agentsFile; path: agents.stage.store.home + "/.local/state/anserin/agents-panel.json"; blockLoading: true; printErrors: false }
     function startAgent() {
-        let a = stage.requestedAgent;
-        if (!a) { try { a = JSON.parse(agentsFile.text()).agent; } catch (e) {} }
+        let data = {};
+        try { data = JSON.parse(agentsFile.text()); } catch (e) {}
+        let a = stage.requestedAgent || data.agent;
         agent = a === "antigravity" ? "antigravity" : "claude";
+        skipIntro = data.skipIntro === true;
         if (agent === "claude") claudeUsed = true; else agUsed = true;
         if (stage.requestedAgent) saveAgent();
     }
-    function saveAgent() { agentsFile.setText(JSON.stringify({ agent: agent }) + "\n"); }
+    function saveAgent() { agentsFile.setText(JSON.stringify({ agent: agent, skipIntro: skipIntro }) + "\n"); }
+    function setSkipIntro(v) { if (skipIntro === v) return; skipIntro = v; saveAgent(); }
 
     function switchTo(id) {
         if (stage.unfolding && id !== agent) { queuedAgent = id; return; }

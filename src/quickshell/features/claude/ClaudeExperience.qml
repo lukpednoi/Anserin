@@ -29,14 +29,17 @@ Item {
     // (state and switching: PanelAgents.qml)
     PanelAgents { id: agents; stage: stage }
     property alias agent: agents.agent
+    property alias skipIntro: agents.skipIntro
     property alias claudeUsed: agents.claudeUsed
     property alias agUsed: agents.agUsed
     property alias agentsOpen: agents.agentsOpen
     property alias switching: agents.switching
     property alias switchP: agents.switchP
+    property bool keybindRecording: false
     function switchTo(id) { agents.switchTo(id); }
     function startAgent() { agents.startAgent(); }
     function saveAgent() { agents.saveAgent(); }
+    function setSkipIntro(v) { agents.setSkipIntro(v); }
     function skipAgIntro() { if (agPlayer.playing) agPlayer.skip(); }
     // the flows a switch waits for
     readonly property bool unfolding: unfoldFlow.running
@@ -66,7 +69,7 @@ Item {
     readonly property var terminal: curView ? curView.terminal : null
     onWantsKeyboardChanged: focusTerminal()
     function focusTerminal() {
-        Qt.callLater(() => { if (stage.wantsKeyboard && stage.terminal) stage.terminal.focusTerminal(); });
+        Qt.callLater(() => { if (stage.wantsKeyboard && !stage.keybindRecording && stage.terminal) stage.terminal.focusTerminal(); });
     }
 
     signal finished()
@@ -105,8 +108,9 @@ Item {
     property real boxP: 0
     property real ambient: 0
     property bool inStudio: false
+    property bool _instantIntro: false
     property real studioP: inStudio ? 1 : 0
-    Behavior on studioP { enabled: !stage.still; NumberAnimation { duration: 560; easing.type: Easing.InOutCubic } }
+    Behavior on studioP { enabled: !stage.still && !stage._instantIntro; NumberAnimation { duration: 560; easing.type: Easing.InOutCubic } }
 
     // Fold / corner dome choreography state
     property bool folded: false
@@ -238,8 +242,15 @@ Item {
 
     Component.onCompleted: {
         startAgent();
-        if (still) { bulletP = 1; burstP = 1; boxP = 1; ambient = 1; inStudio = true; }
-        else if (autoStart) introFlow.start();
+        if (still || agents.skipIntro) {
+            _instantIntro = true;
+            bulletP = 1; burstP = 1; boxP = 1; ambient = 1;
+            inStudio = true;
+            onScreen = true;
+            Qt.callLater(() => { _instantIntro = false; });
+        } else if (autoStart) {
+            introFlow.start();
+        }
     }
     // the opening animation comes first: everything heavy waits for its first frame
     property bool onScreen: still

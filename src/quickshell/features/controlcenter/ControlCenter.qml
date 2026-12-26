@@ -179,7 +179,7 @@ Item {
     }
     readonly property bool shortcutListening: root.visible && Boolean(look.item && look.item.shortcutListening)
     onShortcutListeningChanged: if (typeof masterWindow !== "undefined" && masterWindow && masterWindow.shortcutListening !== undefined) masterWindow.shortcutListening = shortcutListening
-    readonly property bool holdOpen: isDraggingVol || isDraggingBri || isDraggingMic || Wallpaper.lockPickInline || StageDockManager.liveWarningPending || waitForPointer || shortcutListening || (typeof masterWindow !== "undefined" && masterWindow.openModalCount > 0)
+    readonly property bool holdOpen: isDraggingVol || isDraggingBri || isDraggingMic || Wallpaper.lockPickInline || StageDockManager.liveWarningPending || waitForPointer || shortcutListening || (typeof masterWindow !== "undefined" && (masterWindow.openModalCount > 0 || Boolean(masterWindow.pinnedByKey)))
 
     function popupOpen() {
         const ov = Overlay.overlay;
@@ -247,12 +247,12 @@ Item {
         }
     }
 
-    property real introContent: 0.0
-    property real introStar: 0.0         // a night look opens as a star
-    property real introTop: 0.0
-    property real introSliders: 0.0
-    property real introQuickActions: 0.0
-    property real introNotifs: 0.0
+    property real introContent: 1.0
+    property real introStar: 0.0         // opens as a star (Horizon and Default)
+    property real introTop: 1.0
+    property real introSliders: 1.0
+    property real introQuickActions: 1.0
+    property real introNotifs: 1.0
     property real pageFade: 1.0
 
     onPageChanged: {
@@ -271,12 +271,12 @@ Item {
     }
 
     function resetAndPlayIntro() {
-        introContent = 0.0;
+        introContent = 1.0;
         introStar = 0.0;
-        introTop = 0.0;
-        introSliders = 0.0;
-        introQuickActions = 0.0;
-        introNotifs = 0.0;
+        introTop = 1.0;
+        introSliders = 1.0;
+        introQuickActions = 1.0;
+        introNotifs = 1.0;
         closeSequence.stop();
         startupSequence.restart();
     }
@@ -480,21 +480,7 @@ Item {
 
     ParallelAnimation {
         id: startupSequence
-        NumberAnimation { target: root; property: "introStar"; to: 1.0; duration: root.night ? Night.opening(root.worn) : 1; easing.type: Easing.OutQuart }
-        NumberAnimation { target: root; property: "introContent"; to: 1.0; duration: 320; easing.type: Easing.OutCubic }
-        NumberAnimation { target: root; property: "introTop"; from: 0; to: 1.0; duration: 320; easing.type: Easing.OutCubic }
-        SequentialAnimation {
-            PauseAnimation { duration: 30 }
-            NumberAnimation { target: root; property: "introSliders"; from: 0; to: 1.0; duration: 320; easing.type: Easing.OutCubic }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: 55 }
-            NumberAnimation { target: root; property: "introQuickActions"; from: 0; to: 1.0; duration: 320; easing.type: Easing.OutCubic }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: 80 }
-            NumberAnimation { target: root; property: "introNotifs"; from: 0; to: 1.0; duration: 330; easing.type: Easing.OutCubic }
-        }
+        NumberAnimation { target: root; property: "introStar"; to: 1.0; duration: root.night ? Night.opening(root.worn) : Night.opening("horizon"); easing.type: Easing.OutQuart }
     }
 
     property var exitCallback: null
@@ -507,14 +493,7 @@ Item {
 
     SequentialAnimation {
         id: closeSequence
-        ParallelAnimation {
-            NumberAnimation { target: root; property: "introStar"; to: 0.0; duration: root.night ? 340 : 1; easing.type: Easing.OutQuad }
-            NumberAnimation { target: root; property: "introContent"; to: 0.0; duration: 260; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introTop"; to: 0.0; duration: 220; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introSliders"; to: 0.0; duration: 220; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introQuickActions"; to: 0.0; duration: 220; easing.type: Easing.InCubic }
-            NumberAnimation { target: root; property: "introNotifs"; to: 0.0; duration: 220; easing.type: Easing.InCubic }
-        }
+        NumberAnimation { target: root; property: "introStar"; to: 0.0; duration: 340; easing.type: Easing.OutQuad }
         ScriptAction {
             script: {
                 if (root.exitCallback) {

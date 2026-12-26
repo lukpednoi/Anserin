@@ -21,6 +21,7 @@ Item {
     id: wrap
 
     property bool running: true
+    property bool frameless: false
     property real cornerRadius: 22
     // the Edit module's test values (preview only): the hour (< 0 = live), the weather ("" = real), the wind (< 0 = real)
     property real testHour: -1
@@ -175,18 +176,21 @@ Item {
         width: 625
         height: 537
         transform: Scale { xScale: wrap.sx; yScale: wrap.sy }
-        radius: wrap.cornerRadius
-        color: wrap.glass
-            ? Qt.rgba(ThemeBackend.base.r, ThemeBackend.base.g, ThemeBackend.base.b, wrap.isLight ? 0.58 : 0.46)
-            : ThemeBackend.base
-        border.width: 1
+        radius: wrap.frameless ? 0 : wrap.cornerRadius
+        color: wrap.frameless
+            ? "transparent"
+            : (wrap.glass
+                ? Qt.rgba(ThemeBackend.base.r, ThemeBackend.base.g, ThemeBackend.base.b, wrap.isLight ? 0.58 : 0.46)
+                : ThemeBackend.base)
+        border.width: wrap.frameless ? 0 : 1
         border.color: wrap.cOutline
-        clip: true
+        clip: !wrap.frameless
 
         // ---- two soft glows drifting behind the cards ----
-        Rectangle { id: glowMask; anchors.fill: parent; radius: root.radius; visible: false; layer.enabled: true }
+        Rectangle { id: glowMask; anchors.fill: parent; radius: root.radius; visible: false; layer.enabled: !wrap.frameless }
         Item {
             anchors.fill: parent
+            visible: !wrap.frameless
             layer.enabled: visible
             layer.effect: MultiEffect { maskEnabled: true; maskSource: glowMask }
             Item {

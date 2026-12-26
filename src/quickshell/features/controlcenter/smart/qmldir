@@ -15,6 +15,9 @@ SmartControl 1.0 SmartControl.qml
 SmartPages 1.0 SmartPages.qml
 BoardStyles 1.0 BoardStyles.qml
 ModuleStyleCards 1.0 ModuleStyleCards.qml
+ProfileAccountCard 1.0 ProfileAccountCard.qml
+TerminalPreview 1.0 TerminalPreview.qml
+FastfetchPreview 1.0 FastfetchPreview.qml
 SCard 1.0 SCard.qml
 SToggle 1.0 SToggle.qml
 SSlider 1.0 SSlider.qml

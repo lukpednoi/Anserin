@@ -9,6 +9,10 @@ Flickable {
     property string agent: "claude"         // "claude" | "antigravity": colours and names (StudioTheme.js)
 
     required property var store
+    property bool skipIntro: false
+
+    signal skipIntroToggled()
+    signal keybindRecordingChanged(bool recording)
 
     contentHeight: col.implicitHeight
     clip: true
@@ -34,7 +38,7 @@ Flickable {
                 { key: "ws", label: "Workspace project files", checked: pane.store.showWorkspaceFiles },
                 { key: "search", label: "Command search filter", checked: pane.store.showCommandSearch },
                 { key: "desc", label: "Command descriptions", checked: pane.store.showCommandDesc },
-                { key: "sess", label: "Sessions tab in Activity Bar", checked: pane.store.showSessions }
+                { key: "skipIntro", label: "Skip opening animation", checked: pane.skipIntro }
             ]
             delegate: Rectangle {
                 id: tRow
@@ -90,10 +94,28 @@ Flickable {
                         else if (k === "ws") pane.store.showWorkspaceFiles = !pane.store.showWorkspaceFiles;
                         else if (k === "search") pane.store.showCommandSearch = !pane.store.showCommandSearch;
                         else if (k === "desc") pane.store.showCommandDesc = !pane.store.showCommandDesc;
-                        else if (k === "sess") pane.store.showSessions = !pane.store.showSessions;
+                        else if (k === "skipIntro") pane.skipIntroToggled();
                     }
                 }
             }
+        }
+
+        Text {
+            Layout.topMargin: 6
+            text: "KEYBIND"
+            font.family: "JetBrainsMono Nerd Font"
+            font.pixelSize: 10
+            font.weight: Font.Medium
+            font.letterSpacing: 0.6
+            color: Th.c(pane.agent, "#9E9388")
+        }
+
+        StudioKeybindRow {
+            Layout.fillWidth: true
+            agent: pane.agent
+            store: pane.store
+            active: pane.visible
+            onRecordingChanged: function(rec) { pane.keybindRecordingChanged(rec) }
         }
     }
 }

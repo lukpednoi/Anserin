@@ -11,6 +11,7 @@ Item {
     required property PowerActions power
     property string uptimeText: ""
     property string screenName: ""
+    property bool frameless: false
     property bool powerOpen: false
     property string hint: ""
     property bool hintDanger: false
@@ -20,6 +21,7 @@ Item {
         id: frame
         anchors.fill: parent
         screenName: page.screenName
+        frameless: page.frameless
 
         Avatar {
             x: 28; y: 28

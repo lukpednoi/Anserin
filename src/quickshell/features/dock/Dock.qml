@@ -274,11 +274,19 @@ Variants {
                                 dockWindow.swayActiveIndex = activeIdx;
                                 dockWindow.swayOccupiedMap = occ;
                             } catch (e) {}
+                        }
+                    }
+                }
 
-                            swayWaiter.running = false;
-                            if (dockWindow.isSway) {
-                                swayWaiter.running = true;
-                            }
+                property bool _stopping: false
+
+                Timer {
+                    id: swayRestartTimer
+                    interval: 1000
+                    repeat: false
+                    onTriggered: {
+                        if (!dockWindow._stopping && dockWindow.isSway && !swayWaiter.running) {
+                            swayWaiter.running = true;
                         }
                     }
                 }
@@ -287,14 +295,22 @@ Variants {
                     id: swayWaiter
                     running: false
                     command: [
-                        "bash",
-                        "-c",
-                        "swaymsg -t subscribe -m '[\"workspace\", \"window\"]' 2>/dev/null | grep -m 1 -E '\"change\"'"
+                        "swaymsg",
+                        "-t",
+                        "subscribe",
+                        "-m",
+                        "[\"workspace\", \"window\"]"
                     ]
-                    onExited: {
-                        swayPoller.running = false;
-                        if (dockWindow.isSway) {
-                            swayPoller.running = true;
+                    stdout: SplitParser {
+                        onRead: data => {
+                            if (data && data.indexOf("\"change\"") !== -1 && !dockWindow._stopping && dockWindow.isSway && !swayPoller.running) {
+                                swayPoller.running = true;
+                            }
+                        }
+                    }
+                    onExited: (exitCode) => {
+                        if (exitCode !== 127 && !dockWindow._stopping && dockWindow.isSway) {
+                            swayRestartTimer.restart();
                         }
                     }
                 }
@@ -789,6 +805,7 @@ Variants {
                     }
                     if (dockWindow.isSway) {
                         swayPoller.running = true;
+                        swayWaiter.running = true;
                     }
                     loadApps();
                     if (editMode) {
@@ -799,6 +816,10 @@ Variants {
                 }
 
                 Component.onDestruction: {
+                    dockWindow._stopping = true;
+                    swayRestartTimer.stop();
+                    swayPoller.running = false;
+                    swayWaiter.running = false;
                     ScreenEdges.unregisterDock(screen.name, dockWindow);
                     if (dockWindow.isNiri) {
                         NiriState.unsubscribe();

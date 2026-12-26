@@ -178,6 +178,7 @@ Item {
                                     store: simpleStage.st
                                     scope: "screen"
                                     ctx: previewCtx
+                                    isPreview: true
                                 }
                             }
 

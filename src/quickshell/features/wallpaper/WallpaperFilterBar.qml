@@ -166,7 +166,7 @@ Rectangle {
                 model: hostWin ? hostWin.filterButtons : []
                 delegate: Item {
                     objectName: "wallpaper-filter-" + modelData.name
-                    width: (modelData.name === "Video" || modelData.name === "All" || modelData.name === "Favorites") ? filterBarBackground.s(34) : (modelData.name === "History" ? filterBarBackground.s(34) + recentModeContainer.width : (modelData.hex === "" ? filterText.contentWidth + filterBarBackground.s(16) : filterBarBackground.s(34)))
+                    width: (modelData.name === "Video" || modelData.name === "Anserin" || modelData.name === "All" || modelData.name === "Favorites") ? filterBarBackground.s(34) : (modelData.name === "History" ? filterBarBackground.s(34) + recentModeContainer.width : (modelData.hex === "" ? filterText.contentWidth + filterBarBackground.s(16) : filterBarBackground.s(34)))
                     height: filterBarBackground.s(34); anchors.verticalCenter: parent ? parent.verticalCenter : undefined
 
                     CanvasIconButton {
@@ -300,8 +300,34 @@ Rectangle {
                         onClicked: { if (hostWin) hostWin.setFilter(modelData.name); }
                     }
 
+                    CanvasIconButton {
+                        visible: modelData.name === "Anserin"
+                        anchors.fill: parent
+                        size: filterBarBackground.s(34)
+                        cornerRadius: filterBarBackground.s(10)
+                        iconSize: filterBarBackground.s(14)
+                        accentColor: (hostWin && hostWin.currentFilter === modelData.name) ? ThemeBackend.surface2 : ThemeBackend.surface0
+                        textColor: (hostWin && hostWin.currentFilter === modelData.name) ? ThemeBackend.text : ThemeBackend.subtext0
+                        action_highlight: hostWin ? (hostWin.currentFilter === modelData.name) : false
+                        paintCanvas: function(ctx, canvas) {
+                            var s = filterBarBackground.s;
+                            var c = s(7);
+                            var r = s(6.4);
+                            ctx.fillStyle = textColor;
+                            ctx.beginPath();
+                            ctx.moveTo(c, c - r);
+                            ctx.quadraticCurveTo(c, c, c + r, c);
+                            ctx.quadraticCurveTo(c, c, c, c + r);
+                            ctx.quadraticCurveTo(c, c, c - r, c);
+                            ctx.quadraticCurveTo(c, c, c, c - r);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+                        onClicked: { if (hostWin) hostWin.setFilter(modelData.name); }
+                    }
+
                     Rectangle {
-                        visible: modelData.hex === "" && modelData.name !== "Video" && modelData.name !== "All" && modelData.name !== "Favorites" && modelData.name !== "History"
+                        visible: modelData.hex === "" && modelData.name !== "Video" && modelData.name !== "Anserin" && modelData.name !== "All" && modelData.name !== "Favorites" && modelData.name !== "History"
                         anchors.fill: parent
                         radius: ThemeBackend.borderRadius
                         color: (hostWin && hostWin.currentFilter === modelData.name) ? ThemeBackend.surface2 : (filterMouse.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0)

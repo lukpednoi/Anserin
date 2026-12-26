@@ -3,13 +3,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import "../controllers"
 import "../../"
 
 Item {
     id: root
     readonly property var defaults: ({ background: "clear", blurSize: 8, prompt: "hex", border: "white", workspace: "horizontal",
         // pan / move / resize: "anserin" ways are fixed, "custom" uses the keys (defaults as in the original repo)
-        infiniteDesktop: { toggleShortcut: "SUPER + CTRL", cliToys: ["shell"], panMode: "anserin", panKeys: "SUPER + ALT",
+        infiniteDesktop: { enabled: true, toggleShortcut: "SUPER + CTRL", cliToys: ["shell"], panMode: "anserin", panKeys: "SUPER + ALT",
                            navigateMode: "anserin", navigateKeys: "SUPER", moveMode: "anserin", moveKeys: "SUPER + SHIFT",
                            resizeMode: "anserin", resizeKeys: "SUPER + CTRL", cellScale: 100 },
         scrollableTiling: { windowLayout: "hyprland", appsScrollable: false } })
@@ -36,6 +37,25 @@ Item {
     property string error: ""
     property string lastPayload: ""
     property bool infiniteActive: false
+    property bool infGuardChecked: false
+    property bool infMaintenance: false
+    property string infMaintenanceReason: ""
+    property string infRunningVersion: ""
+    property string infInstalledVersion: ""
+    property var infSupportedVersions: []
+    readonly property bool infiniteEnabled: !infMaintenance && infiniteSettings.enabled !== false
+    readonly property string infMaintenanceDetail: {
+        if (!infMaintenance) return "";
+        const supported = (infSupportedVersions && infSupportedVersions.length) ? infSupportedVersions.join(", ") : "0.57.2";
+        const detected = infInstalledVersion || infRunningVersion || "unknown";
+        if (infMaintenanceReason === "abi_mismatch")
+            return "Hyprland " + detected + " ABI changed (supported: " + supported + "). Infinite Desktop and its shortcuts are disabled until updated.";
+        if (infMaintenanceReason === "plugin_missing")
+            return "Native plugin unavailable for Hyprland " + detected + ". Infinite Desktop and its shortcuts are disabled.";
+        if (infMaintenanceReason === "hyprland_unknown")
+            return "Cannot verify Hyprland version. Infinite Desktop and its shortcuts are disabled for safety.";
+        return "Hyprland " + detected + " detected (supported: " + supported + "). Infinite Desktop and its shortcuts are disabled until updated.";
+    }
     property string shortcutError: ""
     // the last refusal for each inf desktop action's keys (panKeys, navigateKeys, moveKeys, resizeKeys)
     property var keysError: ({})
@@ -44,13 +64,99 @@ Item {
     readonly property var fastfetchSettings: Object.assign({}, fastfetchDefaults, Config.getSetting("fastfetch", fastfetchDefaults))
     property string fastfetchError: ""
 
+    onInfiniteEnabledChanged: {
+        if (!infiniteEnabled) {
+            infiniteActive = false;
+            panGrabbed = false;
+        }
+    }
+
+    function applyInfGuardJson(raw) {
+        if (!raw || !raw.trim()) return;
+        try {
+            const d = JSON.parse(raw);
+            if (!d || typeof d !== "object") return;
+            root.infGuardChecked = true;
+            root.infMaintenance = d.maintenance === true || d.compatible !== true;
+            root.infMaintenanceReason = String(d.reason || "");
+            root.infRunningVersion = String(d.runningVersion || "");
+            root.infInstalledVersion = String(d.installedVersion || "");
+            root.infSupportedVersions = (d.supportedVersions && d.supportedVersions.length !== undefined) ? d.supportedVersions : [];
+            if (root.infMaintenance) {
+                root.infiniteActive = false;
+                root.panGrabbed = false;
+            }
+        } catch (e) {}
+    }
+
+    function checkInfDesktopGuard(applyAction, ensureBuilt) {
+        if (infGuardProcess.running) {
+            infGuardProcess.pendingApply = infGuardProcess.pendingApply || !!applyAction;
+            infGuardProcess.pendingEnsure = infGuardProcess.pendingEnsure || !!ensureBuilt;
+            infGuardProcess.pendingRerun = true;
+            return;
+        }
+        const cmd = ["python3", Caching.anserinDir + "/scripts/inf-desktop-guard.py", "--status"];
+        if (ensureBuilt) cmd.push("--ensure-built");
+        if (applyAction) cmd.push("--apply");
+        infGuardProcess.command = cmd;
+        infGuardProcess.running = true;
+    }
+
+    FileView {
+        path: Caching.stateDir + "/inf-desktop-guard.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.applyInfGuardJson(text())
+    }
+
+    // Detect Arch package upgrades (pacman -Syu) immediately without polling or reading the log into RAM.
+    FileView {
+        path: "/var/log/pacman.log"
+        watchChanges: true
+        preload: false
+        printErrors: false
+        onFileChanged: infGuardUpdateDebounce.restart()
+    }
+    Timer {
+        id: infGuardUpdateDebounce
+        interval: 1500
+        onTriggered: root.checkInfDesktopGuard(true, false)
+    }
+    Timer {
+        id: infGuardReloadDebounce
+        interval: 500
+        onTriggered: root.checkInfDesktopGuard(false, false)
+    }
+    Process {
+        id: infGuardProcess
+        property bool pendingRerun: false
+        property bool pendingApply: false
+        property bool pendingEnsure: false
+        stdout: StdioCollector { id: infGuardOut }
+        stderr: StdioCollector { onStreamFinished: { if (text.trim()) console.warn(text.trim()); } }
+        onExited: function(code) {
+            if (code === 0) root.applyInfGuardJson(infGuardOut.text);
+            if (pendingRerun) {
+                const a = pendingApply;
+                const e = pendingEnsure;
+                pendingRerun = false;
+                pendingApply = false;
+                pendingEnsure = false;
+                root.checkInfDesktopGuard(a, e);
+            }
+        }
+    }
+
     FileView {
         path: Caching.stateDir + "/infinite-desktop-v2.lua"
         watchChanges: true
+        printErrors: false
         onFileChanged: reload()
         onLoaded: {
             let match = /\bactive=(true|false)/.exec(text());
-            root.infiniteActive = match ? match[1] === "true" : false;
+            root.infiniteActive = root.infiniteEnabled && (match ? match[1] === "true" : false);
         }
     }
 
@@ -58,6 +164,7 @@ Item {
         debounce.restart();
         if (!fastfetchSync.running) fastfetchSync.running = true;
         keybindsDebounce.restart();
+        checkInfDesktopGuard(true, true);
     }
 
     // Anserin's shortcuts take only keys the user's own Hyprland binds leave free (src/scripts/hypr-keybinds.py): made
@@ -70,7 +177,33 @@ Item {
     Timer { id: keybindsDebounce; interval: 400; onTriggered: { if (!keybindsSync.running) keybindsSync.running = true; else restart(); } }
     Connections {
         target: Hyprland
-        function onRawEvent(event) { if (event.name === "configreloaded") keybindsDebounce.restart(); }
+        function onRawEvent(event) {
+            if (!event) return;
+            if (event.name === "configreloaded") {
+                keybindsDebounce.restart();
+                infGuardReloadDebounce.restart();
+            } else if (event.name === "anserin_inf_rclick") {
+                const parts = String(event.data || "").split(",");
+                if (parts.length >= 3) {
+                    const monName = parts[0];
+                    const lx = Number(parts[1]);
+                    const ly = Number(parts[2]);
+                    let scr = null;
+                    for (let i = 0; i < Quickshell.screens.length; i++) {
+                        if (Quickshell.screens[i].name === monName) { scr = Quickshell.screens[i]; break; }
+                    }
+                    if (scr && isFinite(lx) && isFinite(ly)) DesktopMenuController.toggle(scr, lx, ly, "desktop");
+                }
+            } else if (event.name === "anserin_inf_menu_hide") {
+                DesktopMenuController.hide();
+            } else if (event.name === "anserin_inf_spawn") {
+                const parts = String(event.data || "").split(",");
+                if (parts.length >= 4) {
+                    const x = Number(parts[0]), y = Number(parts[1]), w = Number(parts[2]), h = Number(parts[3]);
+                    if (isFinite(x) && isFinite(y) && isFinite(w) && isFinite(h)) root.spawnTerminal(x, y, w, h);
+                }
+            }
+        }
     }
 
     function setFastfetchOption(key, value) {
@@ -95,15 +228,11 @@ Item {
     }
 
     function setInfiniteOption(key, value) {
+        if (infMaintenance) return;
         let current = Config.getSetting("terminal", defaults);
         current.infiniteDesktop = Object.assign({}, defaults.infiniteDesktop, current.infiniteDesktop || {});
         current.infiniteDesktop[key] = value;
         Config.setSetting("terminal", current);
-    }
-
-    function infiniteAction(action) {
-        if (!infiniteActive || action !== "arrange") return;
-        Quickshell.execDetached(["hyprctl", "eval", "MoInfiniteDesktop." + action + "()"]);
     }
 
     function setScrollableOption(key, value) {
@@ -131,7 +260,7 @@ Item {
     // the drag is not stopped by the screen's edges. The shell only says when it starts, that it goes on, and when it ends.
     property bool panGrabbed: false
     function panBegin(screen) {
-        if (!infiniteActive || panGrabbed) return;
+        if (!infiniteEnabled || !infiniteActive || panGrabbed) return;
         panGrabbed = true;
         Quickshell.execDetached(["hyprctl", "eval", "MoInfiniteDesktop.pan_begin(" + JSON.stringify(screen) + ")"]);
     }
@@ -145,59 +274,22 @@ Item {
         onTriggered: Quickshell.execDetached(["hyprctl", "eval", "MoInfiniteDesktop.pan_alive()"])
     }
 
-    // CLI toy: a box drawn with the right button on the inf desktop opens a terminal there, running one of the programs
-    // picked in Settings (infiniteDesktop.cliToys), at random each time; only programs installed here are offered.
-    readonly property var dragPrograms: [
-        { id: "shell", name: "Shell", command: "" },
-        { id: "fastfetch", name: "Fastfetch", command: "fastfetch" },
-        { id: "lavat", name: "Lavat", command: "lavat" },
-        { id: "cmatrix", name: "cmatrix", command: "cmatrix" },
-        { id: "btop", name: "btop", command: "btop" },
-        { id: "htop", name: "htop", command: "htop" },
-        { id: "cava", name: "Cava", command: "cava" },
-        { id: "pipes.sh", name: "pipes.sh", command: "pipes.sh" },
-        { id: "cbonsai", name: "cbonsai", command: "cbonsai -l" }
-    ]
-    property var installedDragPrograms: ["shell"]
-    readonly property var availableDragPrograms: dragPrograms.filter(p => installedDragPrograms.indexOf(p.id) >= 0)
-    // lists can arrive as Qt lists (through a signal or a var property), where Array.isArray is false
-    function toList(value) {
-        if (value === undefined || value === null || typeof value === "string") return [];
-        const out = [];
-        for (let i = 0; i < (value.length || 0); i++) out.push(value[i]);
-        return out;
-    }
-    readonly property var cliToys: toList(infiniteSettings.cliToys).filter(id => installedDragPrograms.indexOf(id) >= 0)
-    function setCliToys(ids) { setInfiniteOption("cliToys", toList(ids).filter(id => typeof id === "string")); }
-    function refreshDragPrograms() { if (!dragProbe.running) dragProbe.running = true; }
-    Process {
-        id: dragProbe
-        running: true
-        command: ["sh", "-c", "for p in \"$@\"; do command -v \"$p\" >/dev/null 2>&1 && echo \"$p\"; done", "_"].concat(root.dragPrograms.slice(1).map(p => p.id))
-        stdout: StdioCollector {
-            onStreamFinished: root.installedDragPrograms = ["shell"].concat(text.split("\n").map(s => s.trim()).filter(s => s !== ""))
-        }
-    }
+    // A box drawn with the right button on inf desktop opens a plain Kitty terminal at that exact place and size.
     function spawnTerminal(x, y, w, h) {
-        if (!infiniteActive) return;
-        const pool = cliToys.length ? cliToys : ["shell"];
-        const pick = pool[Math.floor(Math.random() * pool.length)];
-        const program = dragPrograms.find(p => p.id === pick) || dragPrograms[0];
-        let command = "kitty --class anserin-infterm";
-        // the terminal's own shell (config/terminal/bashrc) runs the program first, then stays an ordinary shell
-        if (program.command !== "") command += " env ANSERIN_CLI_TOY='" + program.command + "' bash --rcfile '" + Caching.anserinDir + "/../config/terminal/bashrc'";
+        if (!infiniteEnabled || !infiniteActive) return;
+        const command = "kitty --class anserin-infterm";
         Quickshell.execDetached(["hyprctl", "eval", "MoInfiniteDesktop.spawn_terminal(" + [Math.round(x), Math.round(y), Math.round(w), Math.round(h)].join(",") + "," + JSON.stringify(command) + ")"]);
     }
 
     function saveToggleShortcut(value) {
-        if (shortcutCheck.running) return;
+        if (infMaintenance || shortcutCheck.running) return;
         shortcutError = "";
         shortcutCheck.command = ["python3", Caching.anserinDir + "/scripts/terminal-appearance.py", "--check-shortcut", value];
         shortcutCheck.running = true;
     }
 
     function saveInfiniteKeys(kind, value) {
-        if (keysCheck.running) return;
+        if (infMaintenance || keysCheck.running) return;
         const errors = Object.assign({}, keysError); delete errors[kind]; keysError = errors;
         keysCheck.kind = kind;
         keysCheck.command = ["python3", Caching.anserinDir + "/scripts/terminal-appearance.py", "--check-keys", kind, value, JSON.stringify(infiniteSettings)];

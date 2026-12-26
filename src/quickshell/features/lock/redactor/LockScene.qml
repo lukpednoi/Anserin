@@ -655,6 +655,8 @@ Item {
                         } else {
                             if (item.variant !== undefined) item.variant = Qt.binding(() => proxy.pVariant);
                             if (item.showText !== undefined) item.showText = Qt.binding(() => proxy.pShowText);
+                            if ("isPreview" in item) item.isPreview = true;
+                            if ("previewMode" in item) item.previewMode = true;
                         }
                         proxy.settleScaled();
                     }

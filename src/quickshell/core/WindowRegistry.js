@@ -142,6 +142,18 @@ function getLayout(name, mx, my, mw, mh, userScale, barPosition) {
     let finalW = t.w === "fill" ? mw : s(t.w, scale);
     let finalH = t.h === "fill" ? mh : s(t.h, scale);
 
+    // Keep both edge panels inside the monitor's logical bounds on smaller or higher-scaled screens
+    // (1600x900 and larger stay at their exact default sizes).
+    if (mw > 0 && mh > 0 && (name === "controlcenter" || name === "blankpanel")) {
+        let maxFrac = name === "controlcenter" ? 0.36 : 0.46;
+        let minW = name === "controlcenter" ? 400 : 460;
+        let pad = 24;
+        let maxW = Math.max(100, Math.min(mw - pad, Math.max(minW, Math.round(mw * maxFrac))));
+        let maxH = Math.max(240, mh - pad);
+        finalW = Math.min(finalW, maxW);
+        finalH = Math.min(finalH, maxH);
+    }
+
     let rx = 0;
     let ry = 0;
 
@@ -198,6 +210,11 @@ function getLayout(name, mx, my, mw, mh, userScale, barPosition) {
             rx = -5000;
             ry = -5000;
             break;
+    }
+
+    if (mw > 0 && mh > 0 && (name === "controlcenter" || name === "blankpanel")) {
+        rx = Math.max(0, Math.min(mw - finalW, rx));
+        ry = Math.max(0, Math.min(mh - finalH, ry));
     }
 
     return { w: finalW, h: finalH, rx: mx + rx, ry: my + ry, comp: t.comp, draggable: Boolean(t.draggable) };

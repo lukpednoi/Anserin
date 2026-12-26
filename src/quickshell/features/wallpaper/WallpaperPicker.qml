@@ -180,6 +180,7 @@ Item {
         { name: "Favorites", hex: "", label: "" },
         { name: "History", hex: "", label: I18n.t("wallpaper.filters.history") },
         { name: "Video", hex: "", label: I18n.t("wallpaper.filters.vid") },
+        { name: "Anserin", hex: "", label: I18n.t("wallpaper.filters.anserin", "Anserin") },
         { name: "Red", hex: "#FF4500", label: "" },
         { name: "Orange", hex: "#FFA500", label: "" },
         { name: "Yellow", hex: "#FFD700", label: "" },
@@ -535,6 +536,12 @@ Item {
         window.startExit(() => Quickshell.execDetached(["bash", Caching.anserinDir + "/scripts/qs_manager.sh", "close"]));
     }
 
+    function openAnserinSettings(safeFileName) {
+        let lookup = window.thumbLookup[safeFileName] || window.thumbLookup[window.getCleanBaseName(safeFileName)] || {};
+        let target = lookup.filePath || safeFileName;
+        AnserinWallpapers.openSettings(target, window.targetScreenName);
+    }
+
     function applyWallpaper(safeFileName, isVideo) {
         if (!safeFileName || window.isApplying) return;
         if (window.forLock) { window.applyForLock(safeFileName); return; }
@@ -600,12 +607,22 @@ Item {
         let lookup = window.thumbLookup[safeFileName] || window.thumbLookup[window.getCleanBaseName(safeFileName)] || {};
         let finalPath = lookup.filePath || (window.srcDir + "/" + realFileName);
         let posterPath = lookup.posterPath || "";
+        let isAns = !!lookup.isAnserin || AnserinWallpapers.isAnserinPath(finalPath) || AnserinWallpapers.isAnserinPath(safeFileName);
+        if (isAns) {
+            let meta = AnserinWallpapers.findByPath(finalPath) || AnserinWallpapers.findByPath(safeFileName);
+            if (meta && meta.filePath) finalPath = meta.filePath;
+            if (!posterPath && meta && meta.previewPath) posterPath = meta.previewPath;
+        }
 
         window.setWallpaperOnMonitors(finalPath, randomTransition);
 
-        let isVid = isVideo || window.isVideoTarget(safeFileName) || finalPath.toLowerCase().match(/\.(mp4|mkv|mov|webm)$/) !== null;
+        let isVid = !isAns && (isVideo || window.isVideoTarget(safeFileName) || finalPath.toLowerCase().match(/\.(mp4|mkv|mov|webm)$/) !== null);
 
-        if (isVid) {
+        if (isAns) {
+            if (posterPath && posterPath !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
+                Matugen.generate(posterPath);
+            }
+        } else if (isVid) {
             if (posterPath && posterPath !== "") {
                 if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
                     Matugen.generate(posterPath);
@@ -663,15 +680,22 @@ Item {
             return;
         }
 
-        let isVid = window.isVideoTarget(window.targetWallName);
-        if (isVid) {
+        let isAns = AnserinWallpapers.isAnserinPath(window.targetWallName);
+        let isVid = !isAns && window.isVideoTarget(window.targetWallName);
+        if (isAns) {
+            if (window.currentFilter !== "Anserin") {
+                window._silentFilterChange = true;
+                window.currentFilter = "Anserin";
+                window._silentFilterChange = false;
+            }
+        } else if (isVid) {
             if (window.currentFilter !== "Video") {
                 window._silentFilterChange = true;
                 window.currentFilter = "Video";
                 window._silentFilterChange = false;
             }
         } else {
-            if (window.currentFilter === "Video" || window.currentFilter === "Search") {
+            if (window.currentFilter === "Video" || window.currentFilter === "Search" || window.currentFilter === "Anserin") {
                 window._silentFilterChange = true;
                 window.currentFilter = "All";
                 window._silentFilterChange = false;
@@ -781,10 +805,14 @@ Item {
             return I18n.t("wallpaper.notifications.generating_thumbnails");
         }
         if (isLoading) return I18n.t("wallpaper.notifications.generating_thumbnails");
-        if (window.visibleItemCount === 0) return I18n.t("wallpaper.notifications.no_wallpapers_found");
+        if (window.visibleItemCount === 0) {
+            if (window.currentFilter === "Anserin") return I18n.t("wallpaper.notifications.no_anserin_found", "No Anserin wallpapers yet");
+            return I18n.t("wallpaper.notifications.no_wallpapers_found");
+        }
         if (window.currentFilter === "All" || window.currentFilter === "History") return "";
         if (window.currentFilter === "Favorites") return I18n.t("wallpaper.notifications.favorites", "Favorites");
         if (window.currentFilter === "Video") return I18n.t("wallpaper.notifications.videos");
+        if (window.currentFilter === "Anserin") return I18n.t("wallpaper.notifications.anserin", "Anserin");
         return window.currentFilter;
     }
 
@@ -1034,6 +1062,19 @@ Item {
         window.thumbLookup = newThumbLookup;
         window.colorMap = newColorMap;
         window.bucketMap = newBucketMap;
+        // Preserve *.Anserin entries in lookup maps after local index refresh
+        for (let a = 0; a < anserinProxyModel.count; a++) {
+            let ait = anserinProxyModel.get(a);
+            if (!ait || !ait.fileName) continue;
+            let aclean = window.getCleanName(ait.fileName);
+            let abase = window.getCleanBaseName(ait.fileName);
+            window.srcNameLookup[ait.fileName] = ait.fileName;
+            window.srcNameLookup[aclean] = ait.fileName;
+            window.srcNameLookup[abase] = ait.fileName;
+            window.thumbLookup[ait.fileName] = ait;
+            window.thumbLookup[aclean] = ait;
+            window.thumbLookup[abase] = ait;
+        }
         window.cacheVersion++;
 
         if (localProxyModel.count === 0 && videoProxyModel.count === 0) {
@@ -1047,7 +1088,7 @@ Item {
             videoItems.sort((a, b) => String(a.fileName).localeCompare(String(b.fileName)));
             if (localItems.length > 0) localProxyModel.append(localItems);
             if (videoItems.length > 0) videoProxyModel.append(videoItems);
-            if (window.currentFilter !== "Search") {
+            if (window.currentFilter !== "Search" && window.currentFilter !== "Anserin") {
                 window.selectCurrentWallpaperTabAndFocus();
             }
         }
@@ -1162,6 +1203,48 @@ Item {
         indexProcess.running = true;
     }
 
+    function syncAnserinModel() {
+        const list = AnserinWallpapers.items || [];
+        let newSrcLookup = Object.assign({}, window.srcNameLookup);
+        let newThumbLookup = Object.assign({}, window.thumbLookup);
+        anserinProxyModel.clear();
+        for (let i = 0; i < list.length; i++) {
+            const it = list[i];
+            if (!it || !it.fileName) continue;
+            const row = {
+                "fileName": String(it.fileName),
+                "filePath": String(it.filePath || ""),
+                "fileUrl": String(it.previewUrl || ""),
+                "posterPath": String(it.previewPath || ""),
+                "posterUrl": String(it.previewUrl || ""),
+                "isVideo": false,
+                "isAnserin": true,
+                "hex": String(it.accent || "#5ef5e8"),
+                "bucket": "Anserin"
+            };
+            const clean = window.getCleanName(row.fileName);
+            const base = window.getCleanBaseName(row.fileName);
+            newSrcLookup[row.fileName] = row.fileName;
+            newSrcLookup[clean] = row.fileName;
+            newSrcLookup[base] = row.fileName;
+            newThumbLookup[row.fileName] = row;
+            newThumbLookup[clean] = row;
+            newThumbLookup[base] = row;
+            anserinProxyModel.append(row);
+        }
+        window.srcNameLookup = newSrcLookup;
+        window.thumbLookup = newThumbLookup;
+        window.cacheVersion++;
+        if (window.currentFilter === "Anserin") {
+            window.applyFilters(true);
+        }
+    }
+
+    Connections {
+        target: AnserinWallpapers
+        function onItemsChanged() { window.syncAnserinModel(); }
+    }
+
     function itemsEqualToModel(model, newItems) { return PickerLogic.itemsEqualToModel(model, newItems); }
 
     function loadIndexData(data) {
@@ -1227,6 +1310,19 @@ Item {
         window.thumbLookup = newThumbLookup;
         window.colorMap = newColorMap;
         window.bucketMap = newBucketMap;
+        // Preserve *.Anserin entries in lookup maps after local index refresh
+        for (let a = 0; a < anserinProxyModel.count; a++) {
+            let ait = anserinProxyModel.get(a);
+            if (!ait || !ait.fileName) continue;
+            let aclean = window.getCleanName(ait.fileName);
+            let abase = window.getCleanBaseName(ait.fileName);
+            window.srcNameLookup[ait.fileName] = ait.fileName;
+            window.srcNameLookup[aclean] = ait.fileName;
+            window.srcNameLookup[abase] = ait.fileName;
+            window.thumbLookup[ait.fileName] = ait;
+            window.thumbLookup[aclean] = ait;
+            window.thumbLookup[abase] = ait;
+        }
         window.cacheVersion++;
 
         window.isModelChanging = true;
@@ -1242,7 +1338,7 @@ Item {
             if (videoItems.length > 0) videoProxyModel.append(videoItems);
         }
 
-        if (window.currentFilter !== "Search") {
+        if (window.currentFilter !== "Search" && window.currentFilter !== "Anserin") {
             window.selectCurrentWallpaperTabAndFocus();
         }
 
@@ -1472,7 +1568,7 @@ Item {
                     }
                 }
             }
-        } else if (window.currentFilter === "Search" || window.currentFilter === "Video") {
+        } else if (window.currentFilter === "Search" || window.currentFilter === "Video" || window.currentFilter === "Anserin") {
             if (sourceModel && sourceModel.count > 0) {
                 for (let i = 0; i < sourceModel.count; i++) {
                     let it = sourceModel.get(i);
@@ -1487,6 +1583,7 @@ Item {
                         "posterPath": it.posterPath || "",
                         "posterUrl": String(it.posterUrl || ""),
                         "isVideo": !!it.isVideo,
+                        "isAnserin": !!it.isAnserin || AnserinWallpapers.isAnserinPath(it.filePath || fname),
                         "hex": it.hex || "#808080",
                         "bucket": window.currentFilter
                     });
@@ -1610,9 +1707,10 @@ Item {
 
     ListModel { id: localProxyModel }
     ListModel { id: videoProxyModel }
+    ListModel { id: anserinProxyModel }
     ListModel { id: searchProxyModel }
     ListModel { id: displayModel }
-    readonly property var activeModel: window.currentFilter === "Search" ? searchProxyModel : (window.currentFilter === "Video" ? videoProxyModel : localProxyModel)
+    readonly property var activeModel: window.currentFilter === "Search" ? searchProxyModel : (window.currentFilter === "Video" ? videoProxyModel : (window.currentFilter === "Anserin" ? anserinProxyModel : localProxyModel))
 
     function syncSearchModel() {
         let currentPrefix = "ddg_" + window.searchSessionId + "_";
@@ -1734,6 +1832,9 @@ Item {
         for (let i = videoProxyModel.count - 1; i >= 0; i--) {
             if (videoProxyModel.get(i).fileName === fn) videoProxyModel.remove(i);
         }
+        for (let i = anserinProxyModel.count - 1; i >= 0; i--) {
+            if (anserinProxyModel.get(i).fileName === fn) anserinProxyModel.remove(i);
+        }
     }
 
     ListView {
@@ -1828,6 +1929,8 @@ Item {
         Quickshell.execDetached(["bash", "-c", 'mkdir -p "$1"', "_", decodeURIComponent(window.searchDir.replace("file://", ""))]);
         searchStateReader.running = true;
         indexDiskReader.running = true;
+        window.syncAnserinModel();
+        AnserinWallpapers.refresh();
         window.syncFromSrcModel();
         window.triggerIndexer();
 
@@ -1857,6 +1960,7 @@ Item {
         displayModel.clear();
         localProxyModel.clear();
         videoProxyModel.clear();
+        anserinProxyModel.clear();
         searchProxyModel.clear();
     }
 

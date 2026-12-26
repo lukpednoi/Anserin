@@ -75,3 +75,4 @@ HorizonWallpaper 1.0 HorizonWallpaper.qml
 HorizonNetwork 1.0 HorizonNetwork.qml
 NightBlackHole 1.0 NightBlackHole.qml
 NightColorPicker 1.0 NightColorPicker.qml
+StarFieldPicker 1.0 StarFieldPicker.qml

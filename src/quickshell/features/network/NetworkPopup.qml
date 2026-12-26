@@ -15,6 +15,7 @@ Item {
     id: window
     visible: false
     focus: true
+    property bool frameless: false
 
     function animWin(t, a, b) {
         if (t <= a) return 0.0;
@@ -1474,15 +1475,16 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: ThemeBackend.borderRadius
-            color: materialGlass.active ? "transparent" : ThemeBackend.base
+            radius: window.frameless ? 0 : ThemeBackend.borderRadius
+            color: window.frameless ? "transparent" : (materialGlass.active ? "transparent" : ThemeBackend.base)
             WallpaperBlur {
                 id: materialGlass
                 anchors.fill: parent
+                visible: !window.frameless
                 radius: parent.radius
             }
                         border.color: ThemeBackend.surface0
-            border.width: 1
+            border.width: window.frameless ? 0 : 1
             clip: true
             layer.enabled: window.visible && window.introState > 0.001 && window.introState < 0.999
             layer.smooth: true

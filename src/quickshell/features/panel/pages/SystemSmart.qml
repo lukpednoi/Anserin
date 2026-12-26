@@ -10,6 +10,7 @@ Item {
 
     property var feed: null
     property bool preview: false
+    property bool frameless: false
     property bool toneTheme: Config.getSetting("panel.smartSystem.tone", "mirror") === "theme"
 
     readonly property real sx: width > 0 ? width / 625.0 : 1.0
@@ -20,11 +21,11 @@ Item {
         width: 625
         height: 565
         transform: Scale { xScale: wrap.sx; yScale: wrap.sy }
-        radius: Math.min(ThemeBackend.clampedBorderRadius, 22)
-        color: "#06080c"
-        border.width: 1
+        radius: wrap.frameless ? 0 : Math.min(ThemeBackend.clampedBorderRadius, 22)
+        color: wrap.frameless ? "transparent" : "#06080c"
+        border.width: wrap.frameless ? 0 : 1
         border.color: Qt.rgba(1, 1, 1, 0.14)
-        clip: true
+        clip: !wrap.frameless
 
         readonly property string uiFont: ThemeBackend.fontFamily
         readonly property string iconFont: ThemeBackend.iconFont
@@ -47,6 +48,7 @@ Item {
         // Static soft ambient corner sheen (painted ONCE on size/tone change — zero frame cost)
         Canvas {
             anchors.fill: parent
+            visible: !wrap.frameless
             readonly property var _k: [wrap.toneTheme, root.cAccent.toString(), root.radius, width, height]
             on_KChanged: requestPaint()
             onPaint: {

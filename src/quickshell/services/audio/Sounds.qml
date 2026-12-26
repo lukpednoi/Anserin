@@ -131,7 +131,9 @@ Item {
         let script;
         if (doLoop) {
             script =
-                "source '" + Caching.anserinDir + "/scripts/caching.sh'; PID_FILE=\"$QS_RUN_DIR/sound-$$.pid\"; trap 'mo_stop_tree \"$PID_FILE\"; exit' TERM; " +
+                "source '" + Caching.anserinDir + "/scripts/caching.sh'; PID_FILE=\"$QS_RUN_DIR/sound-$$.pid\"; " +
+                "cleanup() { trap - EXIT INT TERM HUP; mo_stop_tree \"$PID_FILE\"; rm -f -- \"$PID_FILE\" \"$PID_FILE.start\" \"$PID_FILE\".child-*; exit 0; }; " +
+                "trap cleanup EXIT INT TERM HUP; " +
                 "while :; do pw-play " + sfxProps + volFlag + " '" + escaped + "' & CPID=$!; mo_pid_write \"$PID_FILE\" $CPID; wait $CPID; done";
         } else {
             script = "exec pw-play " + sfxProps + volFlag + " '" + escaped + "'";

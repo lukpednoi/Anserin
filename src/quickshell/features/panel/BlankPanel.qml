@@ -357,7 +357,7 @@ Item {
     }
 
     NumberAnimation {
-        id: intro; target: root; property: "introContent"; to: 1; duration: root.night ? Night.opening(root.worn) : 320; easing.type: root.night ? Easing.OutQuart : Easing.OutCubic
+        id: intro; target: root; property: "introContent"; to: 1; duration: root.night ? Night.opening(root.worn) : Night.opening("horizon"); easing.type: Easing.OutQuart
         onFinished: if (root.fromCapsule) PanelLayout.hideCapsule()
     }
     // the capsule has unfolded into this shape: show the panel over it as it is, take the workspaces, fade the
@@ -373,7 +373,7 @@ Item {
     Timer { id: unfoldSafety; interval: 45; onTriggered: root.reveal() }
     SequentialAnimation {
         id: closeSequence
-        NumberAnimation { target: root; property: "introContent"; to: 0; duration: root.night ? 340 : 260; easing.type: root.night ? Easing.OutQuad : Easing.InCubic }
+        NumberAnimation { target: root; property: "introContent"; to: 0; duration: 340; easing.type: Easing.OutQuad }
         ScriptAction {
             script: {
                 const done = root.exitCallback;
@@ -385,6 +385,7 @@ Item {
 
     // a night look is smaller than the window it lives in: only the part it fills counts
     readonly property bool pointerIn: night ? slotHover.hovered || Boolean(look.item && look.item.hovered) : panelHover.hovered
+    readonly property bool pinnedByKey: typeof masterWindow !== "undefined" && Boolean(masterWindow.pinnedByKey)
     onPointerInChanged: if (pointerIn) hoverSeen = true
     HoverHandler {
         id: panelHover
@@ -393,15 +394,16 @@ Item {
         id: autoHideTimer
         // a little longer while the pointer has not reached the panel yet (it is still on the screen edge)
         interval: root.hoverSeen ? root.autoHideDelay : root.autoHideDelay + 2500
-        // not while typing in the Launcher page's search field
-        running: root.visible && root.autoHideEnabled && !root.pointerIn && !closeSequence.running && !root.popupOpen && !PanelLayout.bubbleFull
+        // not while opened by keybind, typing in a field, or editing Anserin wallpaper settings
+        running: root.visible && root.autoHideEnabled && !root.pinnedByKey && !root.pointerIn && !closeSequence.running && !root.popupOpen && !PanelLayout.bubbleFull
+                 && !AnserinWallpapers.settingsOpen
                  && !root.fileTyping
                  && !root.pageTyping
                  && !(root.page === root.launcherPageIndex && root.launcherTyping)
         onTriggered: {
             if (typeof masterWindow === "undefined" || !masterWindow.switchWidget) return;
             masterWindow.checkPointerOnEdge("left", onEdge => {
-                if (root.pointerIn || root.popupOpen || !root.visible) return;
+                if (root.pointerIn || root.popupOpen || AnserinWallpapers.settingsOpen || !root.visible) return;
                 if (onEdge) autoHideTimer.restart(); else masterWindow.switchWidget("hidden", "");
             });
         }
@@ -435,7 +437,6 @@ Item {
         width: root.s(40)
         height: PanelLayout.strip ? PanelLayout.strip.height : 0
         opacity: root.fromCapsule ? 1 : root.introContent
-        transform: Translate { x: root.fromCapsule || root.night ? 0 : -root.width * (1 - root.introContent) }
         HoverHandler { id: slotHover }
     }
 

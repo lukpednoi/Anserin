@@ -1,21 +1,10 @@
 import QtQuick
-import QtQuick.Window
-import QtQuick.Controls
-import QtQuick.Layouts
-import QtQuick.Effects
-import QtCore
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pam
-import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import "../../"
-import "../../ui"
-import "../notifications"
-import "../widgets"
-import "redactor"
-import "redactor/elements"
 import "duckspace"
 
 Scope {
@@ -40,109 +29,15 @@ Scope {
     // Duck space: bumped by a click during the intro so every screen skips to the loop together
     property int duckSkipRev: 0
     readonly property string customBackground: Config.getSetting("lockscreen.backgroundMode", "follow") === "custom" ? Config.getSetting("lockscreen.customBackground", "") : ""
-
-    property bool isNiri: false
-    property bool isSway: false
-    property string kbLayout: "US"
-    property int connectedScreenCount: 1
-
     readonly property bool isDesktop: UPower.displayDevice.ready ? !UPower.displayDevice.isLaptopBattery : SystemInfo.isDesktop
-    readonly property int batCap: UPower.displayDevice.ready ? Math.round(UPower.displayDevice.percentage * 100) : 0
-    readonly property string batPercent: batCap + "%"
-    readonly property string batStatus: UPower.displayDevice.ready ? (UPower.displayDevice.state === UPowerDeviceState.FullyCharged ? "Full" : (UPower.displayDevice.state === UPowerDeviceState.Charging ? "Charging" : "Unknown")) : "Unknown"
-    readonly property bool isCharging: UPower.displayDevice.ready && (UPower.displayDevice.state === UPowerDeviceState.Charging || UPowerDeviceState.FullyCharged)
-    readonly property string batIcon: isCharging ? "󰂄" : (batCap > 20 ? "󰁹" : "󰂃")
-
-    readonly property color batDynamicColor: {
-        if (batCap <= 15 && !isCharging) return ThemeBackend.red;
-        if (batCap <= 25 && !isCharging) return ThemeBackend.peach;
-        if (isCharging) return ThemeBackend.green;
-        return ThemeBackend.text;
-    }
-
-    function updateDeInfo() {
-        let de = SystemInfo.desktopEnv ? SystemInfo.desktopEnv.toLowerCase() : "";
-        root.isNiri = de.indexOf("niri") !== -1;
-        root.isSway = de.indexOf("sway") !== -1;
-    }
-
-    function updateScreenCount() {
-        root.connectedScreenCount = Quickshell.screens ? Quickshell.screens.length : 1;
-    }
 
     Component.onCompleted: {
         SystemInfo.fetch();
-        root.updateDeInfo();
-        root.updateScreenCount();
         Quickshell.execDetached(["rm", "-f", Caching.getRunDir("lock") + "/locked"]);
     }
 
     Component.onDestruction: {
         Quickshell.execDetached(["rm", "-f", Caching.getRunDir("lock") + "/locked"]);
-    }
-
-    Connections {
-        target: Quickshell
-        function onScreensChanged() {
-            root.updateScreenCount();
-        }
-    }
-
-    function switchKbLayout() {
-        root.updateDeInfo();
-        if (root.isNiri) {
-            Quickshell.execDetached(["niri", "msg", "action", "switch-layout", "next"]);
-        } else if (root.isSway) {
-            Quickshell.execDetached(["swaymsg", "input", "type:keyboard", "xkb_switch_layout", "next"]);
-        } else {
-            Quickshell.execDetached(["hyprctl", "switchxkblayout", "main", "next"]);
-        }
-    }
-
-    Timer {
-        id: kbPollerRestartTimer
-        interval: 400
-        repeat: false
-        onTriggered: {
-            kbWaiter.running = false;
-            kbPoller.running = false;
-            if (rootLock.locked) kbPoller.running = true;
-        }
-    }
-
-    Process {
-        id: kbPoller
-        running: rootLock.locked
-        command: [
-            "bash",
-            "-c",
-            root.isNiri
-                ? "layout=$(niri msg -j keyboard-layouts 2>/dev/null | jq -r '.names[.current_idx] // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'"
-                : (root.isSway
-                    ? "layout=$(swaymsg -t get_inputs 2>/dev/null | jq -r '[.[] | select(.type == \"keyboard\" and .xkb_active_layout_name != null)] | .[0].xkb_active_layout_name // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'"
-                    : "layout=$(LC_ALL=C hyprctl devices -j 2>/dev/null | jq -r '(.keyboards[] | select(.main == true) | .active_keymap) // .keyboards[0].active_keymap // empty' | head -n1); [[ -z \"$layout\" || \"$layout\" == \"null\" ]] && layout=\"US\"; echo \"${layout:0:2}\" | tr '[:lower:]' '[:upper:]'")
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let txt = this.text.trim();
-                if (txt !== "" && root.kbLayout !== txt) root.kbLayout = txt;
-                kbWaiter.running = false;
-                if (rootLock.locked) kbWaiter.running = true;
-            }
-        }
-    }
-
-    Process {
-        id: kbWaiter
-        command: [
-            "bash",
-            Caching.qsDir + "/features/watchers/kb_wait.sh",
-            root.isNiri ? "niri" : (root.isSway ? "sway" : "hyprland")
-        ]
-        onExited: {
-            kbPoller.running = false;
-            if (rootLock.locked) kbPoller.running = true;
-        }
     }
 
     Process {
@@ -213,15 +108,12 @@ Scope {
         Config.sessionLocked = true;
         grimTimeoutTimer.stop();
         SystemInfo.fetch();
-        root.updateDeInfo();
-        root.updateScreenCount();
         root.isUnlocking = false;
         lockUI.failed = false;
         lockUI.authenticating = false;
         lockUI.statusText = I18n.t("lock.status.locked");
         rootLock.locked = true;
         pamActionTimer.start();
-        kbPollerRestartTimer.restart();
     }
 
     function finishUnlock() {
@@ -233,8 +125,6 @@ Scope {
         if (!rootLock.locked || !root.isUnlocking) return;
         rootLock.locked = false;
         root.isUnlocking = false;
-        kbWaiter.running = false;
-        kbPoller.running = false;
         Quickshell.execDetached(["rm", "-f", Caching.getRunDir("lock") + "/locked"]);
         if (root.freezeTimestamp !== "") {
             Quickshell.execDetached(["bash", "-c", "rm -f " + Caching.getRunDir("screenshot") + "/lock_freeze_*_" + root.freezeTimestamp + ".png"]);
@@ -299,9 +189,7 @@ Scope {
         command: ["bash", Caching.anserinDir + "/scripts/system/suspend.sh"]
         onExited: {
             SystemInfo.fetch();
-            root.updateDeInfo();
             pamActionTimer.restart();
-            kbPollerRestartTimer.restart();
             root.resumeRevision++;
             if (rootLock.locked) {
                 pam.start();

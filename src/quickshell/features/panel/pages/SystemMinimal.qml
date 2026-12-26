@@ -17,6 +17,7 @@ Item {
 
     property var feed: null
     property bool preview: false
+    property bool frameless: false
 
     readonly property real sx: width > 0 ? width / 625.0 : 1.0
     readonly property real sy: height > 0 ? height / 537.0 : 1.0
@@ -135,18 +136,21 @@ Item {
         width: 625
         height: 537
         transform: Scale { xScale: wrap.sx; yScale: wrap.sy }
-        radius: Math.min(ThemeBackend.clampedBorderRadius, 22)
-        color: wrap.glass
-            ? Qt.rgba(ThemeBackend.base.r, ThemeBackend.base.g, ThemeBackend.base.b, wrap.isLight ? 0.58 : 0.46)
-            : ThemeBackend.base
-        border.width: 1
+        radius: wrap.frameless ? 0 : Math.min(ThemeBackend.clampedBorderRadius, 22)
+        color: wrap.frameless
+            ? "transparent"
+            : (wrap.glass
+                ? Qt.rgba(ThemeBackend.base.r, ThemeBackend.base.g, ThemeBackend.base.b, wrap.isLight ? 0.58 : 0.46)
+                : ThemeBackend.base)
+        border.width: wrap.frameless ? 0 : 1
         border.color: wrap.cOutline
-        clip: true
+        clip: !wrap.frameless
 
         // ── WHISPER-SOFT ENDLESS AMBIENT TELEMETRY ORBS ──
-        Rectangle { id: sClipMask; anchors.fill: parent; radius: root.radius; visible: false; layer.enabled: true }
+        Rectangle { id: sClipMask; anchors.fill: parent; radius: root.radius; visible: false; layer.enabled: !wrap.frameless }
         Item {
             anchors.fill: parent
+            visible: !wrap.frameless
             layer.enabled: visible
             layer.effect: MultiEffect { maskEnabled: true; maskSource: sClipMask }
 

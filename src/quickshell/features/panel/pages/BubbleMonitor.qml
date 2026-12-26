@@ -26,6 +26,7 @@ Item {
 
     property bool active: false             // the page is shown
     property bool preview: false            // the Edit module's live preview: it never goes full screen
+    property bool frameless: false
     readonly property bool running: active || full || preview
     readonly property string bump: "bloop"
 
@@ -85,8 +86,8 @@ Item {
             id: page
             anchors.fill: parent
             clip: true
-            radius: shell.full ? 0 : ThemeBackend.clampedBorderRadius
-            color: shell.cBg
+            radius: (shell.full || shell.frameless) ? 0 : ThemeBackend.clampedBorderRadius
+            color: shell.frameless ? "transparent" : shell.cBg
             focus: true
 
             // ---------- CONFIG (main.js) ----------
@@ -561,7 +562,7 @@ Item {
                     readonly property real panX: page.camX + page.worldW / 2 * page.camZ - field.width / 2
                     readonly property real panY: page.camY + page.worldH / 2 * page.camZ - field.height / 2
                     readonly property real zoomT: (page.camZ - page.zoomMin) / (page.zoomMax - page.zoomMin)
-                    Rectangle { anchors.fill: parent; color: Qt.darker(ThemeBackend.base, 1.2) }
+                    Rectangle { anchors.fill: parent; visible: !shell.frameless; color: Qt.darker(ThemeBackend.base, 1.2) }
                     BubbleStarLayer { spaceRef: space; source: Qt.resolvedUrl("bubble/space/stars-far.png"); depth: 0.1; grow: 0.06 }
                     Image {
                         readonly property real k: 0.85 + 0.15 * space.zoomT

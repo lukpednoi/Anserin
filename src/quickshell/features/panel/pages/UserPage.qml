@@ -9,6 +9,7 @@ Item {
     id: page
     property bool active: false
     property string screenName: ""
+    property bool frameless: false
     readonly property string style: PanelLayout.style("user")
 
     PowerActions { id: powerActions }
@@ -29,7 +30,7 @@ Item {
         anchors.fill: parent
         sourceComponent: page.style === "slide" ? slide : page.style === "horizon" ? horizon : hero
     }
-    Component { id: hero; UserHero { power: powerActions; uptimeText: page.uptimeText; screenName: page.screenName; visible: page.active } }
+    Component { id: hero; UserHero { power: powerActions; uptimeText: page.uptimeText; screenName: page.screenName; frameless: page.frameless; visible: page.active } }
     Component { id: horizon; NightLooks.HorizonModule { module: "user"; active: page.active } }
-    Component { id: slide; UserSlide { power: powerActions; uptimeText: page.uptimeText; screenName: page.screenName; visible: page.active } }
+    Component { id: slide; UserSlide { power: powerActions; uptimeText: page.uptimeText; screenName: page.screenName; frameless: page.frameless; visible: page.active } }
 }

@@ -112,7 +112,9 @@ Item {
                         mainIpc.host.switchWidget("hidden", "");
                     }
                 } else if (mainIpc.host.opens(targetWidget)) {
-                    mainIpc.host.switchWidget(targetWidget, arg);
+                    const pinPanel = (targetWidget === "blankpanel" || targetWidget === "controlcenter")
+                        && arg === "" && mainIpc.host.barRequestScreen === "";
+                    mainIpc.host.switchWidget(targetWidget, arg, pinPanel);
                 }
             } else if (mainIpc.host.opens(cmd)) {
                 let legacyArg = targetWidget;
@@ -127,7 +129,9 @@ Item {
                         mainIpc.host.switchWidget("hidden", "");
                     }
                 } else {
-                    mainIpc.host.switchWidget(cmd, legacyArg);
+                    const pinPanel = (cmd === "blankpanel" || cmd === "controlcenter")
+                        && legacyArg === "" && mainIpc.host.barRequestScreen === "";
+                    mainIpc.host.switchWidget(cmd, legacyArg, pinPanel);
                 }
             }
         }

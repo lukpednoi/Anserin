@@ -10,6 +10,7 @@ Item {
     required property PowerActions power
     property string uptimeText: ""
     property string screenName: ""
+    property bool frameless: false
     property int chosen: Math.max(0, page.power.list.findIndex(a => !a.danger))   // a harmless one first
     readonly property var action: page.power.list[chosen]
     readonly property color tone: action.danger ? ThemeBackend.red : ThemeBackend.mauve
@@ -18,6 +19,7 @@ Item {
         id: frame
         anchors.fill: parent
         screenName: page.screenName
+        frameless: page.frameless
 
         // uptime, as on Hero
         Rectangle {

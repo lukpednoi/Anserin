@@ -10,6 +10,7 @@ Flickable {
 
     required property var store
     property string activeSessionId: "s1"
+    property bool showHeading: true          // off when a card title already says "Sessions"
     signal sessionResumed(var sessionObj)
 
     contentHeight: col.implicitHeight
@@ -22,6 +23,7 @@ Flickable {
         spacing: 6
 
         Text {
+            visible: pane.showHeading
             text: "RECENT SESSIONS, ALL FOLDERS"
             font.family: "JetBrainsMono Nerd Font"
             font.pixelSize: 10

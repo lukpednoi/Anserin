@@ -22,13 +22,17 @@ TAG = 'Anserin key: '
 MODS = {'SHIFT': 1, 'CAPS': 2, 'CTRL': 4, 'CONTROL': 4, 'ALT': 8, 'MOD2': 16, 'MOD3': 32, 'SUPER': 64, 'MOD5': 128}
 ANSERIN = str(Path(__file__).resolve().parent.parent.parent / 'bin' / 'anserin')
 
-# (id, label, icon, preferred keys, fallback keys, anserin arguments). Left-panel pages (Music, Network) are left out:
-# the panel hides at once when the pointer is not over it, so a key cannot keep it open.
+# (id, label, icon, preferred keys, fallback keys, anserin arguments). Optional shortcuts leave preferred/fallback
+# empty so nothing is bound until the user assigns keys in Control -> Keybind.
 SHORTCUTS = [
     ('clipboard', 'Clipboard', '󰅌', 'SUPER + V', 'SUPER + ALT + V', ['msg', 'toggle', 'clipboard']),
     ('control', 'Control Center', '󰒓', 'SUPER + H', 'SUPER + ALT + H', ['msg', 'toggle', 'guide']),
     ('lock', 'Lock screen', '󰌾', 'SUPER + L', 'SUPER + ALT + L', ['lock']),
     ('screenshot', 'Screenshot', '󰹑', 'Print', 'SUPER + ALT + S', ['screenshot']),
+    ('wallpaper', 'Wallpaper', '󰸉', '', '', ['msg', 'toggle', 'wallpaper']),
+    ('left-panel', 'Left panel', '󰘢', '', '', ['msg', 'toggle', 'blankpanel']),
+    ('right-panel', 'Right panel', '󰘣', '', '', ['msg', 'toggle', 'controlcenter']),
+    ('ai-panel', 'AI panel', '󰚩', '', '', ['ipc', 'call', 'claude', 'toggle']),
 ]
 
 

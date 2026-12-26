@@ -21,6 +21,7 @@ Item {
     property color arcAccent: "#ffffff"
     property bool useAccentArc: false
     property bool running: true
+    property bool frameless: false
     property real time: 0
 
     // Wind drift & continuous clock (runs ONLY while visible & running)
@@ -271,6 +272,7 @@ Item {
     ShaderEffect {
         id: skyShader
         anchors.fill: parent
+        visible: !scene.frameless
         fragmentShader: Qt.resolvedUrl("shaders/smart_sky_blur.frag.qsb")
 
         property vector2d res: Qt.vector2d(Math.max(1, width), Math.max(1, height))

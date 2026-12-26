@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import ".."
+import "./welcome"
 import "../../../../"
 
 // 1. WELCOME — lightweight hero + real SystemInfo hardware & OS cards (zero heavy logic/pickers!)
@@ -55,67 +55,15 @@ Column {
         }
     }
 
-    // Hero card
-    Rectangle {
-        width: parent.width; height: page.app.night ? 104 : 120; radius: Math.max(14, page.app.cornerRadius)
-        color: page.app.night ? "transparent" : page.app.liquidGlass ? Qt.rgba(page.app.cCard.r, page.app.cCard.g, page.app.cCard.b, page.app.darkMode ? 0.48 : 0.62) : page.app.cCard
-        border.width: page.app.night ? 0 : 1; border.color: page.app.darkMode ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(0, 0, 0, 0.07)
-        clip: !page.app.night
-
-        Rectangle {
-            visible: !page.app.night
-            anchors.fill: parent; radius: parent.radius; opacity: 0.17
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: page.app.cAccent }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
-        }
-        Row {
-            anchors.left: parent.left; anchors.leftMargin: page.app.night ? 0 : 16; anchors.verticalCenter: parent.verticalCenter; spacing: 15
-            Item {
-                width: 68; height: 68
-                SpringVal { id: crSc; target: crMa.pressed ? 0.90 : 1.0; stiffness: 460; damping: 0.40; eps: 0.002 }
-                SpringVal { id: crRot; target: 0.0; stiffness: 220; damping: 0.35; eps: 0.1 }
-                scale: crSc.value; rotation: crRot.value
-                Rectangle { anchors.fill: parent; radius: 20; color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.15); border.width: 1; border.color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.38) }
-                Item {
-                    id: logoMask; anchors.centerIn: parent; width: 48; height: 48; visible: false; layer.enabled: true; layer.smooth: true
-                    Image {
-                        anchors.fill: parent
-                        source: "file://" + (Caching.anserinDir || (page.app.repoUrl.replace(/^file:\/\//, "") + "/src")) + "/assets/logo.svg"
-                        sourceSize: Qt.size(96, 96); fillMode: Image.PreserveAspectFit; smooth: true; antialiasing: true
-                    }
-                }
-                Item {
-                    id: logoFill; anchors.fill: logoMask; visible: false; layer.enabled: true; layer.smooth: true
-                    Rectangle {
-                        anchors.fill: parent
-                        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0.0; color: page.app.cAccent } GradientStop { position: 1.0; color: page.app.cAccent2 } }
-                    }
-                }
-                MultiEffect { anchors.fill: logoMask; source: logoFill; maskEnabled: true; maskSource: logoMask; autoPaddingEnabled: false }
-                MouseArea { id: crMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { crSc.kick(1.3); crRot.kick(200); page.app.sfx.playQuick(); } }
-            }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                Row {
-                    spacing: 8
-                    Text { text: "Anserin"; font.family: page.app.uiFont; font.pixelSize: 24; font.weight: Font.Light; color: page.app.cText }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; height: 20; width: vLb.implicitWidth + 14; radius: 10; color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, 0.18)
-                        Text { id: vLb; anchors.centerIn: parent; text: "v" + page.installedVer; font.family: page.app.uiFont; font.pixelSize: 10; font.bold: true; color: page.app.cAccent } }
-                }
-                Text { text: "by M✦Mi"; font.family: page.app.uiFont; font.pixelSize: page.app.fz(11); font.weight: Font.Light; color: page.app.cSub }
-            }
-        }
-        Rectangle {
-            anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12; anchors.rightMargin: page.app.night ? 0 : 12; anchors.bottomMargin: page.app.night ? (parent.height - height) / 2 : 12; height: page.app.night ? 34 : 24; width: ghRow.implicitWidth + (page.app.night ? 28 : 18); radius: height / 2
-            color: Qt.rgba(page.app.cAccent.r, page.app.cAccent.g, page.app.cAccent.b, ghMa.containsMouse ? 0.28 : 0.16)
-            Row { id: ghRow; anchors.centerIn: parent; spacing: 5
-                Text { text: "󰊤"; font.family: page.app.iconFont; font.pixelSize: 12; color: page.app.cAccent; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: "lukpednoi"; font.family: page.app.uiFont; font.pixelSize: page.app.fz(10); font.bold: true; color: page.app.cAccent; anchors.verticalCenter: parent.verticalCenter } }
-            MouseArea { id: ghMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.app.sfx.playClick(); Qt.openUrlExternally("https://github.com/lukpednoi/Anserin"); } }
-        }
+    // Hero space cover banner (pure code, zero GitHub pill, zero "by M✦Mi", frameless logo, Astronaut + Alien UFO)
+    WelcomeSpaceHero {
+        width: parent.width
+        height: 156
+        app: page.app
+        active: page.visible && Boolean(page.app && page.app.active)
+        cardRadius: page.app.night ? 16 : Math.max(14, page.app.cornerRadius)
+        showVersion: true
+        versionText: page.installedVer !== "" ? ("v" + page.installedVer) : ""
     }
 
     SCard {

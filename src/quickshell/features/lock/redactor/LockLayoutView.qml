@@ -8,6 +8,7 @@ Item {
 
     property string scope: "screen"
     property var ctx: null
+    property bool isPreview: false
     property var passwordItem: null
     property Item passwordHome: null
     property real reveal: 1
@@ -110,6 +111,8 @@ Item {
                             if (item.variant !== undefined) item.variant = Qt.binding(() => slot.sVariant);
                             if (item.showText !== undefined) item.showText = Qt.binding(() => slot.sShowText);
                             if (item.ctx !== undefined) item.ctx = Qt.binding(() => view.ctx);
+                            if ("isPreview" in item) item.isPreview = Qt.binding(() => view.isPreview);
+                            if ("previewMode" in item) item.previewMode = Qt.binding(() => view.isPreview);
                             if (slot.sType === "password") view.passwordItem = item;
                         }
                         slot.captureRef();

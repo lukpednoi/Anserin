@@ -19,6 +19,7 @@ Item {
     property bool showArc: true
     property bool running: true
     property bool isFullscreen: false
+    property bool frameless: false
 
     // Emitted when user drags horizontally across the sky/horizon to scrub time
     signal hourScrubbed(real newHour)
@@ -178,7 +179,8 @@ Item {
         condition: page.activeCondition
         wind: page.activeWind
         horizonFrac: page.isWide ? 0.57 : 0.54
-        cornerRadius: page.cornerRadius
+        cornerRadius: page.frameless ? 0 : page.cornerRadius
+        frameless: page.frameless
         showArc: page.showArc
         arcAccent: SmartMirrorTheme.accent
         useAccentArc: SmartMirrorTheme.toneMode === "theme"
@@ -190,9 +192,9 @@ Item {
         anchors.fill: parent
         radius: page.cornerRadius
         color: "transparent"
-        border.width: page.cornerRadius > 0 ? 1 : 0
+        border.width: (!page.frameless && page.cornerRadius > 0) ? 1 : 0
         border.color: Qt.rgba(1, 1, 1, 0.14)
-        visible: page.cornerRadius > 0
+        visible: !page.frameless && page.cornerRadius > 0
         z: 5
     }
 

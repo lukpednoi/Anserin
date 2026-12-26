@@ -14,6 +14,8 @@ Item {
     property bool shown: false
     property alias scaleDebounceTimer: scaleDebounceTimer
 
+    signal scaleCommitted(string monName)
+
     // the scale slider moved / was let go (the debounce applies it a second after the last move)
     function scaleMoved(monName, scaleVal) {
         logic.pendingMonScaleName = monName;
@@ -23,10 +25,46 @@ Item {
     function scaleReleased() {
         scaleDebounceTimer.stop();
         if (logic.pendingMonScaleName !== "") {
-            logic.applyMonitorScale(logic.pendingMonScaleName, logic.pendingMonScaleVal);
-            logic.updateMonitorSetting(logic.pendingMonScaleName, "scale", logic.pendingMonScaleVal);
+            const monName = logic.pendingMonScaleName;
+            const scaleVal = logic.pendingMonScaleVal;
             logic.pendingMonScaleName = "";
+            logic.commitScale(monName, scaleVal);
         }
+    }
+    function commitScale(monName, scaleVal) {
+        if (!monName || !scaleVal) return;
+        const sc = Math.round(Number(scaleVal) * 1000) / 1000;
+        if (isNaN(sc) || sc < 0.5 || sc > 3.0) return;
+        const mon = logic.monitorsList.find(m => m.name === monName);
+        const modeStr = mon ? (mon.dimensions + "@" + mon.framerate) : "preferred";
+        const posStr = (mon && logic.monitorsList.length > 1 && mon.x !== undefined && mon.y !== undefined)
+            ? (mon.x + "x" + mon.y) : "auto";
+        let current = Config.getSetting("display", defaultDisplaySettings);
+        if (!current.monitors) current.monitors = {};
+        if (!current.monitors[monName]) current.monitors[monName] = {};
+        current.monitors[monName].scale = sc;
+        current.monitors[monName].mode = modeStr;
+        current.monitors[monName].position = posStr;
+        Config.setSetting("display", current);
+        logic.displaySettings = JSON.parse(JSON.stringify(current));
+        // Update local monitorsList optimistically so the UI never snaps back while Hyprland applies the scale
+        logic.monitorsList = logic.monitorsList.map(m => m.name === monName ? Object.assign({}, m, { scale: sc }) : m);
+        logic.scaleCommitted(monName);
+        logic.writeHyprMonitors(current);
+        logic.applyMonitorScale(monName, sc);
+        reloadMonitorsDebounceTimer.restart();
+    }
+    function scalesForMonitor(m) {
+        if (!m) return [1.0];
+        const dims = m.dimensions ? String(m.dimensions).split("x") : [];
+        const w = parseInt(dims[0]) || 0, h = parseInt(dims[1]) || 0;
+        const list = validScalesForResolution(w, h).slice();
+        const cur = m.scale !== undefined ? Math.round(Number(m.scale) * 1000) / 1000 : 1.0;
+        if (cur >= 0.5 && cur <= 3.0 && !list.some(v => Math.abs(v - cur) < 0.001)) {
+            list.push(cur);
+            list.sort((a, b) => a - b);
+        }
+        return list;
     }
 
     property var defaultDisplaySettings: ({
@@ -320,6 +358,8 @@ Item {
                                     dimensions: w + "x" + h,
                                     framerate: rr.toString(),
                                     scale: sc,
+                                    x: item.x !== undefined ? item.x : 0,
+                                    y: item.y !== undefined ? item.y : 0,
                                     active: !isOff
                                 });
                             }
@@ -339,6 +379,8 @@ Item {
                                     dimensions: w + "x" + h,
                                     framerate: rr.toString(),
                                     scale: sc,
+                                    x: item.x !== undefined ? item.x : 0,
+                                    y: item.y !== undefined ? item.y : 0,
                                     active: !isOff
                                 });
                             }
@@ -414,17 +456,54 @@ Item {
         }
     }
 
+    function writeHyprMonitors(displayConf) {
+        if (logic.compositor !== "hyprland") return;
+        const mons = (displayConf && displayConf.monitors) ? displayConf.monitors : {};
+        const entries = [];
+        for (const name of Object.keys(mons).sort()) {
+            const cfg = mons[name];
+            if (!cfg || cfg.scale === undefined || cfg.scale === null) continue;
+            const sc = Number(cfg.scale);
+            if (isNaN(sc) || sc < 0.5 || sc > 3.0) continue;
+            const live = logic.monitorsList.find(m => m.name === name);
+            const mode = cfg.mode || (live ? (live.dimensions + "@" + live.framerate) : "preferred");
+            const pos = cfg.position || (live && logic.monitorsList.length > 1 && live.x !== undefined && live.y !== undefined
+                ? (live.x + "x" + live.y) : "auto");
+            entries.push({ output: name, mode: mode, position: pos, scale: sc });
+        }
+        Quickshell.execDetached(["python3", "-c",
+            "import json, pathlib, sys\n" +
+            "entries = json.loads(sys.argv[1])\n" +
+            "p = pathlib.Path.home() / '.config' / 'anserin' / 'hyprland' / 'monitors.lua'\n" +
+            "lines = [\n" +
+            "    '-- Written by Anserin (Control -> Display -> General): monitor scale overrides.',\n" +
+            "    '-- Your own hyprland.lua is unchanged; changes here are replaced.'\n" +
+            "]\n" +
+            "for e in entries:\n" +
+            "    lines.append('hl.monitor({ output = %s, mode = %s, position = %s, scale = %s })' % (\n" +
+            "        json.dumps(e['output']), json.dumps(e['mode']), json.dumps(e['position']), e['scale']))\n" +
+            "text = '\\n'.join(lines) + '\\n'\n" +
+            "p.parent.mkdir(parents=True, exist_ok=True)\n" +
+            "tmp = p.with_name(p.name + '.tmp')\n" +
+            "tmp.write_text(text)\n" +
+            "tmp.replace(p)\n",
+            JSON.stringify(entries)
+        ]);
+    }
+
     function applyMonitorScale(monName, scaleVal) {
         if (!monName || !scaleVal) return;
         if (logic.compositor === "niri") {
-            Quickshell.execDetached(["bash", "-c", "niri msg output " + monName + " scale " + scaleVal.toString()]);
+            Quickshell.execDetached(["bash", "-c", 'niri msg output "$1" scale "$2"', "_", monName, scaleVal.toString()]);
         } else if (logic.compositor === "sway") {
-            Quickshell.execDetached(["bash", "-c", "swaymsg output " + monName + " scale " + scaleVal.toString()]);
+            Quickshell.execDetached(["bash", "-c", 'swaymsg output "$1" scale "$2"', "_", monName, scaleVal.toString()]);
         } else {
             let mon = logic.monitorsList.find(m => m.name === monName);
             let modeStr = mon ? (mon.dimensions + "@" + mon.framerate) : "preferred";
-            let luaCmd = 'hl.monitor({ output = "' + monName + '", mode = "' + modeStr + '", position = "auto", scale = ' + scaleVal.toString() + ' })';
-            Quickshell.execDetached(["bash", "-c", "hyprctl eval '" + luaCmd + "' || hyprctl keyword monitor " + monName + "," + modeStr + ",auto," + scaleVal.toString()]);
+            let posStr = (mon && logic.monitorsList.length > 1 && mon.x !== undefined && mon.y !== undefined)
+                ? (mon.x + "x" + mon.y) : "auto";
+            let luaCmd = 'hl.monitor({ output = ' + JSON.stringify(monName) + ', mode = ' + JSON.stringify(modeStr) + ', position = ' + JSON.stringify(posStr) + ', scale = ' + scaleVal.toString() + ' })';
+            Quickshell.execDetached(["bash", "-c", 'hyprctl eval "$1" || hyprctl keyword monitor "$2,$3,$4,$5"', "_", luaCmd, monName, modeStr, posStr, scaleVal.toString()]);
         }
     }
 
@@ -466,9 +545,10 @@ Item {
         repeat: false
         onTriggered: {
             if (logic.pendingMonScaleName !== "") {
-                logic.applyMonitorScale(logic.pendingMonScaleName, logic.pendingMonScaleVal);
-                logic.updateMonitorSetting(logic.pendingMonScaleName, "scale", logic.pendingMonScaleVal);
+                const monName = logic.pendingMonScaleName;
+                const scaleVal = logic.pendingMonScaleVal;
                 logic.pendingMonScaleName = "";
+                logic.commitScale(monName, scaleVal);
             }
         }
     }

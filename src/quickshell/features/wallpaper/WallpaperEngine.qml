@@ -40,9 +40,37 @@ ShellRoot {
                 property int activeLayer: 0
                 property string pathA: ""
                 property bool isVideoA: false
+                property bool isAnserinA: false
                 property string pathB: ""
                 property bool isVideoB: false
+                property bool isAnserinB: false
                 property bool playbackPaused: false
+                property int _fsRev: 0
+                readonly property bool anserinPaused: {
+                    void barWindow._fsRev;
+                    if (barWindow.playbackPaused || Config.sessionLocked) return true;
+                    if (ScreenEdges.fullscreen(barWindow.screen)) return true;
+                    if (barWindow.screen) {
+                        for (const ws of Hyprland.workspaces.values) {
+                            if (ws && ws.active && ws.monitor && ws.monitor.name === barWindow.screen.name && ws.hasFullscreen) {
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
+                }
+                Connections {
+                    target: Hyprland
+                    function onRawEvent(ev) {
+                        if (!ev) return;
+                        const n = ev.name;
+                        if (n === "fullscreen" || n === "workspace" || n === "workspacev2"
+                                || n === "focusedmon" || n === "closewindow"
+                                || n === "movewindow" || n === "movewindowv2") {
+                            barWindow._fsRev++;
+                        }
+                    }
+                }
                 readonly property var videoSinkA: videoLoaderA.item ? videoLoaderA.item.videoSink : null
                 readonly property var videoSinkB: videoLoaderB.item ? videoLoaderB.item.videoSink : null
 
@@ -68,6 +96,11 @@ ShellRoot {
                     if (barWindow.isPreloading || barWindow.transitionProgress < 1.0) return false;
                     const vid = barWindow.activeLayer === 0 ? barWindow.isVideoA : barWindow.isVideoB;
                     if (vid) return true;
+                    const ans = barWindow.activeLayer === 0 ? barWindow.isAnserinA : barWindow.isAnserinB;
+                    if (ans) {
+                        const ldr = barWindow.activeLayer === 0 ? anserinLoaderA : anserinLoaderB;
+                        return ldr.status === Loader.Ready;
+                    }
                     const img = barWindow.activeLayer === 0 ? imgA : imgB;
                     return img.source.toString() === "" || img.status !== Image.Loading;
                 }
@@ -123,7 +156,9 @@ ShellRoot {
                             barWindow.pathA = "";
                             barWindow.pathB = "";
                             barWindow.isVideoA = false;
+                            barWindow.isAnserinA = false;
                             barWindow.isVideoB = false;
+                            barWindow.isAnserinB = false;
                             barWindow.originalFileName = "";
                             barWindow.stopA();
                             barWindow.stopB();
@@ -214,12 +249,16 @@ ShellRoot {
                            lp.endsWith(".mov") || lp.endsWith(".webm");
                 }
 
+                function isAnserin(p) {
+                    return AnserinWallpapers.isAnserinPath(p);
+                }
+
                 function isSupportedMedia(p) {
                     if (!p) return false;
                     let lp = p.toLowerCase();
                     return lp.endsWith(".jpg") || lp.endsWith(".jpeg") || lp.endsWith(".png") ||
                            lp.endsWith(".webp") || lp.endsWith(".gif") || lp.endsWith(".bmp") ||
-                           lp.endsWith(".avif") || barWindow.isVideo(p);
+                           lp.endsWith(".avif") || barWindow.isVideo(p) || barWindow.isAnserin(p);
                 }
 
                 function playA() {
@@ -258,6 +297,7 @@ ShellRoot {
 
                     let cleanPath = String(path).trim();
                     let vid = barWindow.isVideo(cleanPath);
+                    let ans = barWindow.isAnserin(cleanPath);
 
                     let slash = cleanPath.lastIndexOf("/");
                     let filename = cleanPath.substring(slash + 1);
@@ -272,11 +312,13 @@ ShellRoot {
                         if (barWindow.activeLayer === 1) {
                             barWindow.pathA = cleanPath;
                             barWindow.isVideoA = vid;
+                            barWindow.isAnserinA = ans;
                             barWindow.activeLayer = 0;
                             if (vid) barWindow.playA();
                         } else {
                             barWindow.pathB = cleanPath;
                             barWindow.isVideoB = vid;
+                            barWindow.isAnserinB = ans;
                             barWindow.activeLayer = 1;
                             if (vid) barWindow.playB();
                         }
@@ -292,6 +334,7 @@ ShellRoot {
                     if (barWindow.activeLayer === 1) {
                         barWindow.pathA = cleanPath;
                         barWindow.isVideoA = vid;
+                        barWindow.isAnserinA = ans;
                         barWindow.activeLayer = 0;
                         if (vid) {
                             barWindow.playA();
@@ -302,6 +345,7 @@ ShellRoot {
                     } else {
                         barWindow.pathB = cleanPath;
                         barWindow.isVideoB = vid;
+                        barWindow.isAnserinB = ans;
                         barWindow.activeLayer = 1;
                         if (vid) {
                             barWindow.playB();
@@ -334,14 +378,16 @@ ShellRoot {
                     let dest = wpCopyDir + "/wallpaper" + ext;
                     let histFile = wpCacheDir + "/history.txt";
                     let vid = barWindow.isVideo(cleanPath);
+                    let ans = barWindow.isAnserin(cleanPath);
+                    let snapSrc = ans ? AnserinWallpapers.previewPathFor(cleanPath) : cleanPath;
                     let snapshotPath = barWindow.wpSnapshotPath;
                     let monSnapshotPath = barWindow.wpMonitorSnapshotPath;
                     Quickshell.execDetached(["bash", "-c",
                         "mkdir -p \"$1\""
                         + " && printf '%s' \"$2\" > \"$3\""
                         + " && printf '%s' \"$4\" > \"${3}_name\""
-                        + " && cp -f \"$2\" \"$5\""
-                        + " && { [ \"$9\" = \"1\" ] || { cp -f \"$2\" \"$6\" && cp -f \"$2\" \"$7\"; }; }"
+                        + " && { [ ! -f \"$2\" ] || cp -f \"$2\" \"$5\"; }"
+                        + " && { [ \"$9\" = \"1\" ] || [ ! -f \"${10}\" ] || { cp -f \"${10}\" \"$6\" && cp -f \"${10}\" \"$7\"; }; }"
                         + " && ( HIST=\"$8\"; if [ -f \"$HIST\" ]; then grep -v -F -x \"$4\" \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\n' \"$4\" | cat - \"$HIST.tmp\" > \"$HIST\"; rm -f \"$HIST.tmp\"; else printf '%s\n' \"$4\" > \"$HIST\"; fi )",
                         "_",
                         wpCopyDir,
@@ -352,16 +398,17 @@ ShellRoot {
                         snapshotPath,
                         monSnapshotPath,
                         histFile,
-                        vid ? "1" : ""
+                        vid ? "1" : "",
+                        snapSrc
                     ]);
 
                     if (vid) {
                         videoSnapshotProcess.targetPath = cleanPath;
                         videoSnapshotProcess.running = false;
                         videoSnapshotProcess.running = true;
-                    } else {
+                    } else if (snapSrc !== "") {
                         if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                            Matugen.generate(cleanPath);
+                            Matugen.generate(snapSrc);
                         }
                     }
 
@@ -399,10 +446,12 @@ ShellRoot {
                             barWindow.stopB();
                             barWindow.pathB = "";
                             barWindow.isVideoB = false;
+                            barWindow.isAnserinB = false;
                         } else {
                             barWindow.stopA();
                             barWindow.pathA = "";
                             barWindow.isVideoA = false;
+                            barWindow.isAnserinA = false;
                         }
                     }
                 }
@@ -489,10 +538,10 @@ ShellRoot {
                         Image {
                             id: imgA
                             anchors.fill: parent
-                            source: !barWindow.isVideoA && barWindow.pathA ? "file://" + barWindow.pathA : ""
+                            source: !barWindow.isVideoA && !barWindow.isAnserinA && barWindow.pathA ? "file://" + barWindow.pathA : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            visible: !barWindow.isVideoA && barWindow.pathA !== ""
+                            visible: !barWindow.isVideoA && !barWindow.isAnserinA && barWindow.pathA !== ""
                             cache: true
                             sourceSize.width: parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0
                             sourceSize.height: parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0
@@ -509,6 +558,28 @@ ShellRoot {
                                 if (item && barWindow.activeLayer === 0 && barWindow.isVideoA && !barWindow.playbackPaused) {
                                     item.play();
                                 }
+                            }
+                        }
+
+                        Loader {
+                            id: anserinLoaderA
+                            anchors.fill: parent
+                            active: barWindow.isAnserinA && barWindow.pathA !== ""
+                            visible: barWindow.isAnserinA
+                            source: {
+                                if (!active) return "";
+                                const eng = AnserinWallpapers.engineFor(barWindow.pathA);
+                                if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
+                                if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
+                                if (eng === "ascii-koipond") return Qt.resolvedUrl("AsciiKoiPondWallpaper.qml");
+                                return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
+                            }
+                            onLoaded: {
+                                if (!item) return;
+                                item.screen = barWindow.screen;
+                                item.wallpaperId = Qt.binding(() => AnserinWallpapers.idFor(barWindow.pathA));
+                                item.pixelScale = Qt.binding(() => barWindow.pixelScale);
+                                item.active = Qt.binding(() => barWindow.isAnserinA && !barWindow.anserinPaused && (barWindow.activeLayer === 0 || barWindow.transitionProgress < 1.0));
                             }
                         }
                     }
@@ -532,10 +603,10 @@ ShellRoot {
                         Image {
                             id: imgB
                             anchors.fill: parent
-                            source: !barWindow.isVideoB && barWindow.pathB ? "file://" + barWindow.pathB : ""
+                            source: !barWindow.isVideoB && !barWindow.isAnserinB && barWindow.pathB ? "file://" + barWindow.pathB : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            visible: !barWindow.isVideoB && barWindow.pathB !== ""
+                            visible: !barWindow.isVideoB && !barWindow.isAnserinB && barWindow.pathB !== ""
                             cache: true
                             sourceSize.width: parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0
                             sourceSize.height: parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0
@@ -552,6 +623,28 @@ ShellRoot {
                                 if (item && barWindow.activeLayer === 1 && barWindow.isVideoB && !barWindow.playbackPaused) {
                                     item.play();
                                 }
+                            }
+                        }
+
+                        Loader {
+                            id: anserinLoaderB
+                            anchors.fill: parent
+                            active: barWindow.isAnserinB && barWindow.pathB !== ""
+                            visible: barWindow.isAnserinB
+                            source: {
+                                if (!active) return "";
+                                const eng = AnserinWallpapers.engineFor(barWindow.pathB);
+                                if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
+                                if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
+                                if (eng === "ascii-koipond") return Qt.resolvedUrl("AsciiKoiPondWallpaper.qml");
+                                return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
+                            }
+                            onLoaded: {
+                                if (!item) return;
+                                item.screen = barWindow.screen;
+                                item.wallpaperId = Qt.binding(() => AnserinWallpapers.idFor(barWindow.pathB));
+                                item.pixelScale = Qt.binding(() => barWindow.pixelScale);
+                                item.active = Qt.binding(() => barWindow.isAnserinB && !barWindow.anserinPaused && (barWindow.activeLayer === 1 || barWindow.transitionProgress < 1.0));
                             }
                         }
                     }
@@ -613,6 +706,7 @@ ShellRoot {
                         property point lastPoint: Qt.point(0, 0)
                         property bool panning: false
                         property bool panAllowed: false
+                        property bool anserinHeld: false
                         // inf desktop: a box drawn with the right button opens a terminal of that size (drawn on an overlay)
                         property bool drawAllowed: false
                         property bool drawing: false
@@ -620,7 +714,7 @@ ShellRoot {
                         property rect drawBox: Qt.rect(0, 0, 0, 0)
                         property real scrollRemainder: 0
                         onWheel: wheel => {
-                            // inf desktop: no wheel action for now (view zoom is on hold)
+                            // inf desktop: C++ plugin owns wheel zoom; suppress Scrollable Tiling wheel here
                             if (TerminalAppearance.infiniteActive) {
                                 wheel.accepted = true;
                                 return;
@@ -641,10 +735,20 @@ ShellRoot {
                             pressPoint = lastPoint = Qt.point(mouse.x, mouse.y);
                             panning = false;
                             drew = false;
-                            panAllowed = mouse.button === Qt.LeftButton && TerminalAppearance.infiniteActive;
-                            drawAllowed = mouse.button === Qt.RightButton && TerminalAppearance.infiniteActive;
+                            // When the native C++ inf-zoom plugin is active, it owns canvas pan/drag and right-drag spawn;
+                            // keep only normal right-click menu on the empty desktop at 100%.
+                            const useNativeZoom = !TerminalAppearance.infMaintenance;
+                            panAllowed = !useNativeZoom && mouse.button === Qt.LeftButton && TerminalAppearance.infiniteActive;
+                            drawAllowed = !useNativeZoom && mouse.button === Qt.RightButton && TerminalAppearance.infiniteActive;
+                            if (mouse.button === Qt.LeftButton && ((barWindow.activeLayer === 0 && barWindow.isAnserinA) || (barWindow.activeLayer === 1 && barWindow.isAnserinB))) {
+                                anserinHeld = true;
+                                AnserinWallpapers.triggerDesktopPress(barWindow.screen ? barWindow.screen.name : "", mouse.x, mouse.y);
+                            } else {
+                                anserinHeld = false;
+                            }
                         }
                         onPositionChanged: mouse => {
+                            lastPoint = Qt.point(mouse.x, mouse.y);
                             if (drawAllowed && (pressedButtons & Qt.RightButton)) {
                                 if (!drawing && Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) < 4) return;
                                 if (!drawing) DesktopMenuController.hide();
@@ -657,12 +761,20 @@ ShellRoot {
                             if (panning || Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) < 4) return;
                             // from here inf desktop's Lua pans the canvas (cursor hidden, no edge stop) until release
                             panning = true;
+                            if (anserinHeld) {
+                                anserinHeld = false;
+                                AnserinWallpapers.triggerDesktopRelease(barWindow.screen ? barWindow.screen.name : "", mouse.x, mouse.y, true);
+                            }
                             DesktopMenuController.hide();
                             TerminalAppearance.panBegin(barWindow.screen.name);
                         }
-                        onReleased: {
+                        onReleased: mouse => {
                             panAllowed = false;
                             TerminalAppearance.panEnd();
+                            if (anserinHeld) {
+                                anserinHeld = false;
+                                AnserinWallpapers.triggerDesktopRelease(barWindow.screen ? barWindow.screen.name : "", mouse.x, mouse.y, false);
+                            }
                             if (drawing) {
                                 drew = true;
                                 TerminalAppearance.spawnTerminal(barWindow.screen.x + drawBox.x, barWindow.screen.y + drawBox.y, drawBox.width, drawBox.height);
@@ -670,12 +782,27 @@ ShellRoot {
                             drawing = false;
                             drawAllowed = false;
                         }
-                        onCanceled: { panAllowed = false; drawAllowed = false; drawing = false; TerminalAppearance.panEnd(); }
+                        onCanceled: {
+                            panAllowed = false;
+                            drawAllowed = false;
+                            drawing = false;
+                            if (anserinHeld) {
+                                anserinHeld = false;
+                                AnserinWallpapers.triggerDesktopRelease(barWindow.screen ? barWindow.screen.name : "", lastPoint.x, lastPoint.y, true);
+                            }
+                            TerminalAppearance.panEnd();
+                        }
                         onClicked: mouse => {
                             if (panning || drew) return;
                             // right-click on the desktop: its menu (Open Redactor, Restart desktop, Lock screen)
                             if (mouse.button === Qt.RightButton) DesktopMenuController.toggle(barWindow.screen, mouse.x, mouse.y, "desktop");
-                            else DesktopMenuController.hide();
+                            else {
+                                DesktopMenuController.hide();
+                                if ((barWindow.activeLayer === 0 && barWindow.isAnserinA) || (barWindow.activeLayer === 1 && barWindow.isAnserinB)) {
+                                    AnserinWallpapers.triggerBlink();
+                                    AnserinWallpapers.triggerDesktopClick(barWindow.screen ? barWindow.screen.name : "", mouse.x, mouse.y);
+                                }
+                            }
                         }
                     }
                 }

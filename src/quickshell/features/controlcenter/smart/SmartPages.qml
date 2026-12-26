@@ -22,8 +22,7 @@ Item {
         "Keybind":         "pages/KeybindPage.qml",
         "Alerts":          "pages/AlertsPage.qml",
         "Idle":            "pages/IdlePage.qml",
-        "Update":          "pages/UpdatePage.qml",
-        "Report":          "pages/ReportPage.qml"
+        "Update":          "pages/UpdatePage.qml"
     })
     readonly property string pageFile: pageFiles[pageId] || ""
 

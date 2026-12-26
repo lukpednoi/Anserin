@@ -26,7 +26,9 @@ PanelWindow {
     screen: targetScreen || Quickshell.screens[0]
     WlrLayershell.namespace: "anserin-claude"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: experience.wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: experience.keybindRecording
+        ? WlrKeyboardFocus.Exclusive
+        : (experience.wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
     exclusionMode: ExclusionMode.Ignore
     anchors { left: true; right: true; top: true; bottom: true }
     color: "transparent"

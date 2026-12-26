@@ -6,8 +6,8 @@ import "../../../"
 import "../../../ui"
 
 // The left panel's Wallpaper page, laid out as its Launcher page: in place of the search field, Select Wallpaper's
-// colours as one blended bar (WallpaperColorBar) with a Pictures / Videos switch before it, and below them the wallpapers one
-// to a row, as pictures only (no names): the pictures in Select's colour order, or the videos (their posters). The
+// colours as one blended bar (WallpaperColorBar) with a Pictures / Videos / Anserin switch before it, and below them the wallpapers one
+// to a row, as pictures only (no names): the pictures in Select's colour order, the videos (their posters), or custom Anserin wallpapers. The
 // wallpaper in use is left out.
 //   A colour on the bar scrolls to the first picture of that colour, as in Select; a frame marks the colour at the
 //   top of the list as it scrolls. With Videos the bar rests (dimmed).
@@ -32,16 +32,30 @@ Item {
     // ---------- the list ----------
     property var items: []          // every wallpaper from the index, in the order shown
     property string pendingPath: "" // picked, flying: kept out of the list until it is the wallpaper
-    property bool videos: false     // the switch: the videos instead of the pictures
+    property string kind: "images"  // "images" | "videos" | "anserin"
+    readonly property bool videos: kind === "videos"
     function inUse(path) {
         const paths = Wallpaper.screenWallpaperPaths || {};
         for (const k in paths) if (paths[k] === path) return true;
         return path === pendingPath;
     }
-    ListModel { id: shown }         // { filePath, url, isVideo, hex, bucket }
+    ListModel { id: shown }         // { filePath, url, poster, isVideo, isAnserin, hex, bucket }
     // the model follows `items` minus the wallpapers in use, by inserting and removing rows only (so the rows move)
     function sync() {
-        const want = items.filter(it => it.isVideo === videos && !inUse(it.filePath));
+        let want;
+        if (kind === "anserin") {
+            want = (AnserinWallpapers.items || []).map(it => ({
+                filePath: String(it.filePath || ""),
+                url: String(it.previewUrl || ""),
+                poster: String(it.previewPath || ""),
+                isVideo: false,
+                isAnserin: true,
+                hex: String(it.accent || "#5ef5e8"),
+                bucket: ""
+            }));
+        } else {
+            want = items.filter(it => it.isVideo === (kind === "videos") && !inUse(it.filePath));
+        }
         const keep = {};
         for (const it of want) keep[it.filePath] = true;
         for (let i = shown.count - 1; i >= 0; i--) if (!keep[shown.get(i).filePath]) shown.remove(i);
@@ -61,7 +75,7 @@ Item {
             const video = !!it.isVideo || /\.(mp4|mkv|mov|webm)$/i.test(it.filePath);
             const bucket = it.bucket === "Monochrome" ? "Gray" : (it.bucket || "Gray");
             const row = { filePath: String(it.filePath), url: String(video ? (it.posterUrl || "") : (it.thumbUrl || it.fileUrl || ("file://" + it.filePath))),
-                          poster: String(it.posterPath || ""), isVideo: video, hex: String(it.hex || "#808080"), bucket: video ? "" : bucket };
+                          poster: String(it.posterPath || ""), isVideo: video, isAnserin: false, hex: String(it.hex || "#808080"), bucket: video ? "" : bucket };
             (video ? vids : pics).push(row);
         }
         const rank = b => { const i = bucketOrder.indexOf(b); return i < 0 ? bucketOrder.length : i; };
@@ -79,7 +93,11 @@ Item {
             onStreamFinished: { try { page.load(JSON.parse(this.text.trim())); } catch (e) {} }
         }
     }
-    onActiveChanged: if (active) { indexer.running = false; indexer.running = true; introRun.restart(); }
+    onActiveChanged: if (active) { indexer.running = false; indexer.running = true; AnserinWallpapers.refresh(); introRun.restart(); }
+    Connections {
+        target: AnserinWallpapers
+        function onItemsChanged() { if (page.kind === "anserin") page.sync(); }
+    }
     Connections {
         target: Wallpaper
         function onScreenWallpaperPathsChanged() {
@@ -97,6 +115,12 @@ Item {
     function pick(index, tile) {
         if (pendingPath !== "" || index < 0 || index >= shown.count) return;
         const it = shown.get(index);
+        if (it.isAnserin) {
+            Wallpaper.setWallpaper("all", it.filePath, "");
+            if (it.poster !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") Matugen.generate(it.poster);
+            Sounds.playSfx("reusables/clickbutton/click.wav");
+            return;
+        }
         pendingPath = it.filePath;
         // as Select puts one on: the transition chosen in Theme (""), and the theme from it (a video's poster)
         Wallpaper.setWallpaper("all", it.filePath, "");
@@ -131,7 +155,7 @@ Item {
                       onStopped: page.anchoring = false }
 
     // switching shows the other kind from the top, coming in as on opening
-    onVideosChanged: { scrollAnim.stop(); anchoring = false; shown.clear(); sync(); list.positionViewAtBeginning(); introRun.restart(); }
+    onKindChanged: { scrollAnim.stop(); anchoring = false; shown.clear(); sync(); list.positionViewAtBeginning(); introRun.restart(); }
 
     WallpaperColorBar {
         id: colorRow
@@ -139,15 +163,15 @@ Item {
         x: kindSwitch.x + kindSwitch.width + page.s(12)
         y: page.s(14)
         width: parent.width - x - page.edge
-        current: page.videos ? "" : page.litColor
-        active: !page.videos
-        opacity: page.videos ? 0.35 : 1
+        current: page.kind === "images" ? page.litColor : ""
+        active: page.kind === "images"
+        opacity: page.kind === "images" ? 1 : 0.35
         Behavior on opacity { NumberAnimation { duration: 200 } }
         scaler: page.s
         onPicked: (name) => page.scrollTo(name)
     }
 
-    // Pictures / Videos: two squares the size of the colour squares, the one shown filled with the accent
+    // Pictures / Videos / Anserin: three squares the size of the colour squares, the one shown filled with the accent
     Rectangle {
         id: kindSwitch
         x: page.edge - (page.night ? 0 : page.s(3))
@@ -161,10 +185,10 @@ Item {
             anchors.centerIn: parent
             spacing: page.s(2)
             Repeater {
-                model: [{ icon: "󰋩", video: false }, { icon: "󰕧", video: true }]
+                model: [{ icon: "󰋩", kind: "images" }, { icon: "󰕧", kind: "videos" }, { icon: "󰫢", kind: "anserin" }]
                 Rectangle {
                     required property var modelData
-                    readonly property bool on: page.videos === modelData.video
+                    readonly property bool on: page.kind === modelData.kind
                     width: colorRow.cell; height: width
                     radius: ThemeBackend.borderRadius
                     color: page.night ? Qt.rgba(1, 1, 1, on ? 0.14 : 0) : on ? ThemeBackend.mauve : (kindMa.containsMouse ? ThemeBackend.surface1 : "transparent")
@@ -184,9 +208,9 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (page.videos === parent.modelData.video) return;
+                            if (page.kind === parent.modelData.kind) return;
                             Sounds.playSfx("reusables/clickbutton/click.wav");
-                            page.videos = parent.modelData.video;
+                            page.kind = parent.modelData.kind;
                         }
                     }
                 }
@@ -223,7 +247,13 @@ Item {
         delegate: Item {
             id: rowItem
             required property int index
+            required property string filePath
             required property string url
+            required property bool isAnserin
+            readonly property bool isActiveWall: {
+                const _p = Wallpaper.screenWallpaperPaths;
+                return page.inUseNow(rowItem.filePath);
+            }
             width: list.cellWidth - (page.night ? page.gap : 0)
             height: page.rowH
             // the rows come in one after another as the Launcher's do
@@ -248,14 +278,14 @@ Item {
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 200 } }
                 }
-                // under the pointer, a rim in the accent
+                // under the pointer or when active, a rim in the accent
                 Rectangle {
                     anchors.fill: parent
                     radius: tile.radius      // (a ClippingRectangle's children sit in its inner item)
                     color: "transparent"
                     border.width: page.s(2)
                     border.color: ThemeBackend.mauve
-                    opacity: rowMa.containsMouse ? 1 : 0
+                    opacity: (rowMa.containsMouse || rowItem.isActiveWall) ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 150 } }
                 }
             }
@@ -266,6 +296,38 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: page.pick(rowItem.index, tile)
             }
+            // Gear button (󰒓) on custom *.Anserin wallpapers
+            Rectangle {
+                visible: rowItem.isAnserin
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: page.s(8)
+                width: page.s(30); height: width; radius: width / 2
+                color: gearMa.containsMouse ? ThemeBackend.mauve : Qt.rgba(8 / 255, 12 / 255, 20 / 255, 0.78)
+                border.width: 1
+                border.color: gearMa.containsMouse ? ThemeBackend.mauve : Qt.rgba(1, 1, 1, 0.22)
+                opacity: (rowMa.containsMouse || gearMa.containsMouse || rowItem.isActiveWall) ? 1 : 0.72
+                scale: gearMa.pressed ? 0.9 : (gearMa.containsMouse ? 1.08 : 1.0)
+                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
+                Behavior on color { ColorAnimation { duration: 140 } }
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰒓"
+                    font.family: ThemeBackend.iconFont
+                    font.pixelSize: Math.round(page.s(15))
+                    color: gearMa.containsMouse ? ThemeBackend.crust : ThemeBackend.onScrim
+                }
+                MouseArea {
+                    id: gearMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Sounds.playSfx("reusables/clickbutton/click.wav");
+                        AnserinWallpapers.openSettings(rowItem.filePath, page.panel && page.panel.screenName ? page.panel.screenName : "");
+                    }
+                }
+            }
         }
     }
 
@@ -273,7 +335,7 @@ Item {
     Text {
         anchors.centerIn: list
         visible: shown.count === 0 && !indexer.running
-        text: page.videos ? "No videos" : "No wallpapers"
+        text: page.kind === "anserin" ? "No Anserin wallpapers" : (page.kind === "videos" ? "No videos" : "No wallpapers")
         font.family: page.night ? Night.font : ThemeBackend.fontFamily
         font.pixelSize: page.s(13)
         color: page.night ? Night.sub : ThemeBackend.subtext0

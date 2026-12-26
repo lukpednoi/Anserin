@@ -3,3 +3,9 @@ WallpaperGrid 1.0 WallpaperGrid.qml
 WallpaperEngine 1.0 WallpaperEngine.qml
 WallpaperCarouselCard 1.0 WallpaperCarouselCard.qml
 WallpaperFilterBar 1.0 WallpaperFilterBar.qml
+AsciiEyeWallpaper 1.0 AsciiEyeWallpaper.qml
+AsciiScorpionWallpaper 1.0 AsciiScorpionWallpaper.qml
+AsciiScorpionCrackLayer 1.0 AsciiScorpionCrackLayer.qml
+AsciiBlackHoleWallpaper 1.0 AsciiBlackHoleWallpaper.qml
+AsciiKoiPondWallpaper 1.0 AsciiKoiPondWallpaper.qml
+AnserinWallpaperSettings 1.0 AnserinWallpaperSettings.qml

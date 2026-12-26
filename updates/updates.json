@@ -1,6 +1,242 @@
 {
   "versions": [
     {
+      "version": "0.6.0",
+      "date": "2026-12-26",
+      "posts": [
+        {
+          "id": "anserin-ascii-wallpapers",
+          "tag": "feature",
+          "title": "Anserin live GPU ASCII wallpapers (Eye, Scorpion, Black Hole, Koi Pond)",
+          "image": "docs/updates/0.6.0-ascii-koipond.jpg",
+          "images": [
+            { "label": "ASCII Koi Pond", "src": "docs/updates/0.6.0-ascii-koipond.jpg" },
+            { "label": "ASCII Black Hole", "src": "docs/updates/0.6.0-ascii-blackhole.jpg" },
+            { "label": "ASCII Scorpion", "src": "docs/updates/0.6.0-ascii-scorpion.jpg" },
+            { "label": "ASCII Eye", "src": "docs/updates/0.6.0-ascii-eye.jpg" }
+          ],
+          "details": "The wallpaper picker now includes a dedicated Anserin special category for interactive GPU-rendered .Anserin wallpapers, shipping with four built-in scenes: ASCII Koi Pond (2-pass GPU pond with swimming koi, lily pads and dragonfly), ASCII Black Hole (2-pass Gargantua gravitational lensing and accretion disk), ASCII Scorpion (interactive scorpion with tail strike cracks and scrolling code backdrop) and ASCII Eye (pointer-tracking ASCII iris with auto-blink).\n\nEach .Anserin wallpaper has its own live tuning drawer in the wallpaper picker (colour presets, cell size, scale, glow and scene-specific toggles), automatically feeds its cover artwork into Matugen theming and the left Hub's User backdrop, and pauses immediately on F11 fullscreen or lock screen so it uses 0% CPU/GPU behind fullscreen apps.",
+          "resources": {
+            "ram": "no extra (same as a static wallpaper)",
+            "cpu": "about 9-11% of one core (0% with a static wallpaper)",
+            "disk": "+2.4 MB"
+          }
+        },
+        {
+          "id": "precision-orbit-starfield",
+          "tag": "feature",
+          "title": "Precision Orbit Default UI and interactive GPU Starfield",
+          "image": "docs/updates/0.6.0-starfield-panels.jpg",
+          "images": [
+            { "label": "Hub & Control Center", "src": "docs/updates/0.6.0-starfield-panels.jpg" },
+            { "label": "Starfield Settings", "src": "docs/updates/0.6.0-starfield-settings.jpg" }
+          ],
+          "details": "The Default look for both the left Hub and right Control Center has been refreshed with the Precision Orbit layout (crisp orbital dial rings, subtle hairline cards and balanced spacing) over a live GPU starfield backdrop.\n\nMoving the pointer across a Default panel shoots glowing constellation beams straight onto nearby stars using an exact integer star hash so beams stay locked to star centres. Open Edit panel (the pencil button) and click the outer gear icon to toggle Starfield on or off, pick a beam preset (1-3, Single, Web or Comet) and tune star density, max beams, capture radius, shoot speed, glow and drift. The shader stops completely when the panel closes.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "about 12-15% of one core with Starfield on (0.4% off)",
+            "disk": "+74 KB"
+          }
+        },
+        {
+          "id": "control-center-ui-redesign",
+          "tag": "improved",
+          "title": "Redesigned Profile Account, Desktop style previews and Terminal & Fastfetch live previews",
+          "image": "docs/updates/0.6.0-cc-terminal-fastfetch.jpg",
+          "images": [
+            { "label": "Terminal & Fastfetch", "src": "docs/updates/0.6.0-cc-terminal-fastfetch.jpg" },
+            { "label": "Desktop Previews", "src": "docs/updates/0.6.0-cc-desktop-previews.jpg" },
+            { "label": "Profile Account", "src": "docs/updates/0.6.0-cc-profile.jpg" }
+          ],
+          "details": "Before: General used a compact side-by-side avatar row, Desktop listed multiple small style cards at once for Workspaces, Time & Date and Network, and Terminal settings had no live preview for your prompt, window blur or Fastfetch layout.\n\nNow: General features a centered minimal studio Profile Account card with circular avatar mask, interactive two-tone hover glow (click the avatar directly to pick a photo, with a compact Reset pill when a custom photo is set), and a clean Local user subtitle; Desktop unifies Workspaces, Time & Date and Network into single full-width live previews with segmented pill switches; and Terminal adds both a live Kitty prompt preview on your real wallpaper and a 2-box Fastfetch preview that reads your real ~/.config/anserin/fastfetch/{ascii,pngs}/ files with an inline dropdown picker and Shuffle mode. All preview assets release automatically when closed.",
+          "resources": {
+            "ram": "about 2 MB",
+            "cpu": "about 0-3% of one core (zero idle loops)",
+            "disk": "+60 KB"
+          }
+        },
+        {
+          "id": "intel-igpu-drm-telemetry",
+          "tag": "fixbug",
+          "title": "Measure real Intel iGPU utilization via DRM fdinfo delta",
+          "details": "System monitor GPU percentages on Intel integrated graphics now reflect real render-engine load instead of clock frequency ratios.",
+          "report": {
+            "where": "System telemetry (src/scripts/sys_telemetry.py) on Intel iGPU (i915 / xe)",
+            "wrong": "Intel GPU usage fell back to gt_act_freq_mhz / gt_max_freq_mhz, which tracked clock speed rather than real render-engine busy time.",
+            "changed": "Sampled per-client DRM render-engine nanoseconds from /proc/*/fdinfo/* without root and calculated real utilization from the delta between telemetry samples."
+          }
+        },
+        {
+          "id": "remove-report-and-weather-alerts",
+          "tag": "removed",
+          "title": "Remove Report tab and Weather Alerts",
+          "details": "Removed the Report tab and its report assets from Control Center, and removed the Weather Alerts card along with its background WeatherAlerts and GovAlerts services to keep Control Center and background timers lean. Standard Weather forecasts and location settings remain unchanged."
+        }
+      ]
+    },
+    {
+      "version": "0.5.6",
+      "date": "2026-12-24",
+      "posts": [
+        {
+          "id": "welcome-space-cover-banner",
+          "tag": "feature",
+          "title": "New space-themed Welcome cover banner and README header",
+          "details": "Control Center -> Control -> Welcome now features a pure-code deep-space cover banner: a balanced twinkling starfield, frameless theme-tinted Anserin logo on the left, centered \"Anserın shell\" in Fredoka with a small spinning star above the ı, an Astronaut Call Duck inside a bubble space helmet, a solid-green Alien Call Duck with glowing orb antennae riding a mini UFO, and the installed version pill at the bottom-right. The old \"by M✦Mi\" subtitle and GitHub pill have been removed. All animations stop automatically when Control Center closes or switches tabs. A matching versionless 2x PNG banner is now used at the top of README.md.",
+          "resources": {
+            "ram": "no extra (inline vector SVGs, removed MultiEffect mask layers)",
+            "cpu": "0% when closed (animations stop on hide)",
+            "disk": "+43 KB"
+          }
+        },
+        {
+          "id": "solar-workspace-style",
+          "tag": "feature",
+          "title": "Selectable Solar planet workspace style and Desktop tab rename",
+          "details": "You can now pick the Solar planet style for vertical workspaces under Control -> Desktop -> Workspaces alongside pills, numbers and pacman. The Panel settings tab has also been renamed to Desktop.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "no extra",
+            "disk": "+8 KB"
+          }
+        },
+        {
+          "id": "inf-desktop-unified-camera-fixes",
+          "tag": "fixbug",
+          "title": "Unify infinite desktop camera and fix zoom exit and spawned Kitty size",
+          "details": "Consolidated infinite desktop camera handling under the C++ hypr-inf-zoom plugin so Lua panning no longer competes with GPU zoom tweens, fixed stale content shrinkage after turning infinite desktop off, stopped zoom calls from silently re-enabling infinite desktop while inactive, and standardized spawned Kitty window sizing.",
+          "report": {
+            "where": "Infinite desktop plugin (hypr-inf-zoom), desktop.lua and WallpaperEngine",
+            "wrong": "Duplicate camera panning/dragging ran in both Lua and C++, zoom_out/zoom_in could flip infActive on while disabled, and turning infinite desktop off could leave content shrunken.",
+            "changed": "Resolved monitor/workspace targets explicitly, guarded zoom commands while inactive, ran 2 identity settle frames on disable, restored window layout before disabling zoom, and turned off overlapping Lua/QML pan handlers when the plugin is active."
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.5",
+      "date": "2026-12-19",
+      "posts": [
+        {
+          "id": "short-break-from-new-features",
+          "tag": "special",
+          "title": "Taking a short 1-2 week break from new features",
+          "details": "Going through a heartbreak right now, so I'm taking a short 1-2 week break from working on new features.\n\nI'll still be around to fix bugs — if you run into any issues, please open a report on GitHub Issues and I'll take care of it. Thank you for understanding and for using Anserin."
+        },
+        {
+          "id": "ai-panel-keybind-and-skip-intro",
+          "tag": "feature",
+          "title": "AI Panel shortcut and Skip opening animation",
+          "image": "docs/updates/0.5.5-ai-panel-settings.jpg",
+          "images": [
+            { "label": "AI Panel Settings", "src": "docs/updates/0.5.5-ai-panel-settings.jpg" },
+            { "label": "Control Center Keybind", "src": "docs/updates/0.5.5-keybind-control-center.jpg" }
+          ],
+          "details": "You can now assign a global Hyprland shortcut to toggle the AI Panel and optionally skip its opening animation on launch.\n\nWhere to find it — inside AI Panel: open the left Activity Bar and click the gear icon (Settings) to toggle Skip opening animation under PANEL SETTINGS and record or clear Toggle AI Panel under KEYBIND.\n\nWhere to find it — inside Control Center: open Control -> Keybind under the ANSERIN section, where AI panel sits alongside Wallpaper, Left panel and Right panel with automatic conflict checking.\n\nThe shortcut starts unbound until you set one yourself, and Skip opening animation only skips the initial launch intro while keeping fold/unfold and agent switching animations intact.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "no extra",
+            "disk": "+14 KB"
+          }
+        },
+        {
+          "id": "adjustable-display-ui-scale",
+          "tag": "feature",
+          "title": "Adjustable monitor UI Scale in Display settings",
+          "details": "Control Center -> Control -> Display -> General now lets you adjust each monitor's UI Scale with a slider instead of a read-only readout.\n\nThe slider spans 0.5x to 3.0x and snaps only to crisp scales that divide your monitor's resolution cleanly, showing the resulting logical resolution live (for example, 1.2x · 1600x900). Changes apply when you release the slider (or via Shift + Scroll with a 1-second debounce so normal scrolling never alters scale by accident), preserve multi-monitor positions, and persist across Hyprland reloads and reboots via ~/.config/anserin/hyprland/monitors.lua.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "no extra",
+            "disk": "+6 KB"
+          }
+        },
+        {
+          "id": "horizon-frameless-module-styles",
+          "tag": "improved",
+          "title": "Non-Horizon module styles blend seamlessly inside Horizon",
+          "details": "Before: picking a non-Horizon style (Default, Smart, Minimal or Gargantua) for User, System, Music, Weather, Network or Timer while using the Horizon panel look drew an outer card frame and solid background box over the starry sky.\n\nNow: non-Horizon module styles render frameless inside Horizon so they sit directly on the starry sky at the exact same 565x525 size, while Default look and Panel Editor keep their normal card frames.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "no extra",
+            "disk": "+4 KB"
+          }
+        },
+        {
+          "id": "default-panel-iris-animation",
+          "tag": "improved",
+          "title": "Default edge panels use the Horizon star iris animation",
+          "details": "Before: the left and right Default edge panels opened and closed with a plain slide/fade transition.\n\nNow: both Default edge panels open and close with the Horizon star iris shader tinted with your Matugen accent colour (700 ms open, 340 ms close). The shader layer only runs during the transition and turns off completely at rest.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "brief GPU shader during open/close only",
+            "disk": "no extra (-0.3 KB)"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.4",
+      "date": "2026-12-18",
+      "posts": [
+        {
+          "id": "responsive-edge-panels",
+          "tag": "fixbug",
+          "title": "Fix left and right panels overflowing small or scaled screens",
+          "details": "Both edge panels now fit inside the monitor's logical resolution on smaller displays or higher Hyprland monitor scales (such as 1080p at 1.5x or 1366x768). Previously, the right panel's fixed 824 px height could push the Overview / Control bar and the Edit panel pencil button above the top of the screen while taking nearly half its width. Screens at 1600x900 and larger keep their exact original panel sizes, and embedded pages inside the left panel now scale cleanly to fit narrower widths.",
+          "report": {
+            "where": "Right panel (Control Center), left panel (Hub) and its embedded Music, Timer, Calculator, Network and Weather pages",
+            "wrong": "WindowRegistry.js used fixed 540x824 and 717x693 sizes without clamping to the monitor's logical bounds or preventing negative y offsets, clipping the top header and Edit panel pencil icon off-screen on displays shorter than 824 px.",
+            "changed": "Clamped both edge panels to fit within the screen's logical width and height with safe margins and non-negative coordinates, made HubDefaultView body height adapt to shorter windows, and bound embedded page size factors to the available panel space."
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.3",
+      "date": "2026-12-17",
+      "posts": [
+        {
+          "id": "optional-panel-wallpaper-keybinds",
+          "tag": "feature",
+          "title": "Optional shortcuts for Wallpaper, Left panel and Right panel",
+          "details": "Control -> Keybind now lists three extra Anserin shortcuts: Wallpaper (the full-screen wallpaper picker), Left panel and Right panel (Overview). All three start unbound so nothing is added to your Hyprland binds until you pick keys yourself, and resetting clears them back to None. Panels opened by a shortcut stay open without auto-hiding until you press Esc or press the shortcut again, and the panel window now takes exclusive keyboard focus while open so Esc works at once without clicking.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "no extra",
+            "disk": "+2 KB"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.2",
+      "date": "2026-12-17",
+      "posts": [
+        {
+          "id": "kb-wait-orphan-fix",
+          "tag": "fixbug",
+          "title": "Stop orphaned keyboard watcher processes from piling up",
+          "details": "Locking the screen or closing lock screen previews could leave hundreds of background kb_wait.sh, socat and grep processes running after their parent exited. On Hyprland, keyboard layout faces now listen directly to Hyprland events without spawning an external watcher, unused lock screen polling loops were removed, and the fallback watcher runs as a single process that cleans up its children even on force-kill. Sway workspace and focus watchers were tightened the same way.",
+          "report": {
+            "where": "Lock screen (Lock.qml), keyboard layout faces (KbFace, SideKbFace), kb_wait.sh and Sway/focus watchers",
+            "wrong": "An unused lock screen poller ping-ponged kb_wait.sh every ~50 ms while locked, and QProcess teardown (SIGKILL) orphaned the bash subshell together with socat and grep under PPID 1.",
+            "changed": "Removed the unused Lock.qml watcher loop, switched Hyprland layout updates to Hyprland.onRawEvent, rewrote kb_wait.sh as a single exec'd Python process with PR_SET_PDEATHSIG, disabled watchers in lock previews, and hardened Sway/focus/sound watchers."
+          }
+        },
+        {
+          "id": "inf-desktop-gpu-zoom",
+          "tag": "feature",
+          "title": "Native GPU zoom and ABI guard for Infinite Desktop",
+          "details": "Infinite Desktop now uses a native Hyprland C++ plugin for smooth GPU camera zoom and pan while keeping windows crisp at full work-area size and wallpaper still. Right-click opens Quick Action and right-click drag spawns a normal Kitty terminal at the drawn size. An ABI guard checks the installed Hyprland version at startup, config reload and package update, automatically pausing the plugin and switching the settings card to maintenance mode if Hyprland updates past the tested ABI.",
+          "resources": {
+            "ram": "about 0.2 MB inside Hyprland (168 KB RSS measured)",
+            "cpu": "0 at rest; active only while zooming or panning",
+            "disk": "+84 KB source (+291 KB built plugin)"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.5.1",
       "date": "2026-12-10",
       "posts": [

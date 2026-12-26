@@ -20,11 +20,12 @@ log_append_count=0
 mo_stop_tree "$PID_FILE"
 mo_pid_write "$PID_FILE" "$$"
 cleanup() {
-    trap - EXIT SIGTERM SIGINT
+    trap - EXIT SIGTERM SIGINT SIGHUP
     mo_stop_children "$PID_FILE"
+    rm -f -- "$PID_FILE" "$PID_FILE.start" "$PID_FILE".child-*
     exit 0
 }
-trap cleanup EXIT SIGTERM SIGINT
+trap cleanup EXIT SIGTERM SIGINT SIGHUP
 
 # Fast compositor detection: prioritize environment variables to avoid proc scans
 if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
@@ -170,17 +171,29 @@ emit_state() {
     fi
 }
 
+run_with_pdeathsig() {
+    if command -v python3 >/dev/null 2>&1; then
+        exec python3 -I -c 'import ctypes, os, signal, sys
+try:
+    ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)
+except Exception:
+    pass
+os.execvp(sys.argv[1], sys.argv[1:])' "$@"
+    fi
+    exec "$@"
+}
+
 listen_events() {
     if [ "$COMPOSITOR" = "niri" ]; then
-        niri msg --json event-stream 2>/dev/null
+        run_with_pdeathsig niri msg --json event-stream 2>/dev/null
     elif [ "$COMPOSITOR" = "sway" ]; then
-        swaymsg -t subscribe -m '["window", "workspace"]' 2>/dev/null
+        run_with_pdeathsig swaymsg -t subscribe -m '["window", "workspace"]' 2>/dev/null
     else
         local sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr/${HYPRLAND_INSTANCE_SIGNATURE}/.socket2.sock"
         if [ ! -S "$sock" ]; then
             sock="/tmp/hypr/${HYPRLAND_INSTANCE_SIGNATURE}/.socket2.sock"
         fi
-        socat -u UNIX-CONNECT:"$sock" - 2>/dev/null
+        run_with_pdeathsig socat -u UNIX-CONNECT:"$sock" - 2>/dev/null
     fi
 }
 

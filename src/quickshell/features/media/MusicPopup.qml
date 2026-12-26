@@ -20,6 +20,7 @@ Item {
     focus: true
 
     property bool previewMode: false
+    property bool frameless: false
     property string previewAppearance: "original"
     property string previewCover: ""
     // Music's settings (panel.music, set in Edit module)
@@ -786,6 +787,7 @@ Item {
 
         Item {
             anchors.fill: parent
+            visible: !root.frameless
 
             Shape {
                 id: maskRectOuter
@@ -864,7 +866,7 @@ Item {
                     NumberAnimation on rotation {
                         from: 0; to: 360; duration: 5000
                         loops: Animation.Infinite
-                        running: root.active
+                        running: root.active && !root.frameless
                     }
 
                     gradient: Gradient {
@@ -887,28 +889,30 @@ Item {
         Rectangle {
             id: innerBg
             anchors.fill: parent
-            anchors.margins: root.s(3)
-            color: materialGlass.active ? "transparent" : ThemeBackend.base
+            anchors.margins: root.frameless ? 0 : root.s(3)
+            color: root.frameless ? "transparent" : (materialGlass.active ? "transparent" : ThemeBackend.base)
             WallpaperBlur {
                 id: materialGlass
                 anchors.fill: parent
+                visible: !root.frameless
                 radius: parent.radius
             }
-                        radius: ThemeBackend.borderRadius
+                        radius: root.frameless ? 0 : ThemeBackend.borderRadius
 
             Rectangle {
                 id: innerBgMask
                 anchors.fill: parent
                 radius: ThemeBackend.borderRadius
                 visible: false
-                layer.enabled: true
+                layer.enabled: !root.frameless
             }
 
             Item {
                 id: bgEffectsLayer
                 anchors.fill: parent
+                visible: !root.frameless
 
-                layer.enabled: true
+                layer.enabled: !root.frameless
                 layer.effect: MultiEffect {
                     maskEnabled: true
                     maskSource: innerBgMask
@@ -1230,7 +1234,7 @@ Item {
                 id: ambientHost
                 anchors.fill: parent
                 visible: root.appearance === "m5" || root.appearance === "minimal"
-                layer.enabled: visible
+                layer.enabled: visible && !root.frameless
                 // drawn at the screen's scale, else the layer is 1x and stretched (blurry text at scale 1.2)
                 layer.textureSize: Qt.size(Math.ceil(width * (Screen.devicePixelRatio || 1)),
                                            Math.ceil(height * (Screen.devicePixelRatio || 1)))

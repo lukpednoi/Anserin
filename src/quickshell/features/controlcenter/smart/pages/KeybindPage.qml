@@ -22,14 +22,25 @@ Column {
     ]
     function inGroup(g) { return keybindStore.binds.filter(b => b.group === g); }
 
+    Component.onCompleted: {
+        if (typeof TerminalAppearance.checkInfDesktopGuard === "function") TerminalAppearance.checkInfDesktopGuard(false, false);
+    }
+
     readonly property var inf: TerminalAppearance.infiniteSettings
     // Infinite desktop / Scrollable Tiling keys: set in Terminal, shown here as they are
     readonly property var terminalKeys: {
-        const out = [{ title: "Infinite desktop", keys: (inf.toggleShortcut || "SUPER + CTRL") }];
-        out.push({ title: "Go to window", keys: (inf.navigateMode === "custom" ? inf.navigateKeys : "SUPER") + " + ARROWS" });
-        if (inf.moveMode === "custom") out.push({ title: "Move window", keys: inf.moveKeys + " + ARROWS" });
-        if (inf.resizeMode === "custom") out.push({ title: "Resize window", keys: inf.resizeKeys + " + ARROWS" });
-        if (inf.panMode === "custom") out.push({ title: "Pan (hold)", keys: inf.panKeys });
+        const out = [];
+        if (TerminalAppearance.infMaintenance) {
+            out.push({ title: "Infinite desktop", keys: "Under maintenance" });
+        } else if (!TerminalAppearance.infiniteEnabled) {
+            out.push({ title: "Infinite desktop", keys: "Disabled" });
+        } else {
+            out.push({ title: "Infinite desktop", keys: (inf.toggleShortcut || "SUPER + CTRL") });
+            out.push({ title: "Go to window", keys: (inf.navigateMode === "custom" ? inf.navigateKeys : "SUPER") + " + ARROWS" });
+            if (inf.moveMode === "custom") out.push({ title: "Move window", keys: inf.moveKeys + " + ARROWS" });
+            if (inf.resizeMode === "custom") out.push({ title: "Resize window", keys: inf.resizeKeys + " + ARROWS" });
+            if (inf.panMode === "custom") out.push({ title: "Pan (hold)", keys: inf.panKeys });
+        }
         if (TerminalAppearance.scrollableEnabled) out.push({ title: "Scrollable resize", keys: "SUPER + RIGHT DRAG" });
         return out;
     }
@@ -51,7 +62,7 @@ Column {
         function onSaved(label, keys) {
             if (!page.app) return;
             page.app.sfx.playLock();
-            page.app.showToast(keys !== "" ? label + ": " + keys : label + ": back to its keys");
+            page.app.showToast(keys !== "" ? label + ": " + keys : label + ": cleared");
         }
     }
 

@@ -10,7 +10,19 @@ Column {
     property var app: null
     spacing: 11
 
-    DisplayLogic { id: dlogic; rootObj: page.app ? page.app.shim : null; tabIndex: page.app ? page.app.catIdx : 2; shown: page.visible }
+    DisplayLogic {
+        id: dlogic
+        rootObj: page.app ? page.app.shim : null
+        tabIndex: page.app ? page.app.catIdx : 2
+        shown: page.visible
+        onScaleCommitted: (monName) => {
+            if (page.scaleDrag[monName] !== undefined) {
+                const next = Object.assign({}, page.scaleDrag);
+                delete next[monName];
+                page.scaleDrag = next;
+            }
+        }
+    }
     WidgetsLogic { id: wlogic; rootObj: page.app ? page.app.shim : null; shown: page.visible; onPageHidden: savePopup.close() }
     Item {
         width: 0; height: 0; visible: false
@@ -46,13 +58,48 @@ Column {
         const t = Object.assign({}, tempDrag); delete t[name]; tempDrag = t;
     }
 
-    // UI Scale is only shown: each screen keeps the scale set for it in the compositor (Anserin never changes it)
+    // UI Scale: snaps to exact integer-logical scales (0.5x..3.0x) and applies live + persists via monitors.lua
+    property var scaleDrag: ({})
+    function monScales(m) { return dlogic.scalesForMonitor(m); }
+    function monScaleVal(m) {
+        if (m && scaleDrag[m.name] !== undefined) return scaleDrag[m.name];
+        return (m && m.scale !== undefined) ? m.scale : 1.0;
+    }
+    function monScaleFrac(m) {
+        const list = monScales(m);
+        if (list.length <= 1) return 0;
+        const cur = monScaleVal(m);
+        let best = 0, bestD = Math.abs(list[0] - cur);
+        for (let i = 1; i < list.length; i++) {
+            const d = Math.abs(list[i] - cur);
+            if (d < bestD) { best = i; bestD = d; }
+        }
+        return best / (list.length - 1);
+    }
+    function monScaleStep(m) {
+        const list = monScales(m);
+        return list.length > 1 ? 1 / (list.length - 1) : 1;
+    }
+    function moveScale(m, frac) {
+        const list = monScales(m);
+        if (!m || list.length === 0) return;
+        const idx = Math.max(0, Math.min(list.length - 1, Math.round(frac * (list.length - 1))));
+        const val = list[idx];
+        if (scaleDrag[m.name] === val) return;
+        const next = Object.assign({}, scaleDrag); next[m.name] = val; scaleDrag = next;
+        dlogic.scaleMoved(m.name, val);
+    }
+    function releaseScale(m) {
+        dlogic.scaleReleased();
+        if (!m || scaleDrag[m.name] === undefined) return;
+        const next = Object.assign({}, scaleDrag); delete next[m.name]; scaleDrag = next;
+    }
     function scaleText(m) {
-        const sc = m.scale !== undefined ? m.scale : 1.0;
+        const sc = monScaleVal(m);
         const dims = m.dimensions ? m.dimensions.split("x") : [];
         const w = parseInt(dims[0]) || 0, h = parseInt(dims[1]) || 0;
         const text = sc.toFixed(3).replace(/0+$/, '').replace(/\.$/, '.0') + "×";
-        return w > 0 && h > 0 ? text + ", " + Math.round(w / sc) + "×" + Math.round(h / sc) : text;
+        return w > 0 && h > 0 ? text + " · " + Math.round(w / sc) + "×" + Math.round(h / sc) : text;
     }
 
     function widgetsOf(name) { return wlogic.monitorWidgetsMap && wlogic.monitorWidgetsMap[name] ? wlogic.monitorWidgetsMap[name] : []; }
@@ -89,10 +136,14 @@ Column {
                 onMoved: (v) => page.moveTemp(monCard.mon, v)
                 onReleased: page.releaseTemp(monCard.mon)
             }
-            SAction {
+            SSlider {
                 app: page.app
-                width: parent.width; interactive: false
-                icon: "󰍍"; title: "UI Scale"; actionText: page.scaleText(monCard.modelData)
+                icon: "󰍍"; title: "UI Scale"
+                step: page.monScaleStep(monCard.modelData)
+                value: page.monScaleFrac(monCard.modelData)
+                valueText: page.scaleText(monCard.modelData)
+                onMoved: (v) => page.moveScale(monCard.modelData, v)
+                onReleased: page.releaseScale(monCard.modelData)
             }
         }
     }

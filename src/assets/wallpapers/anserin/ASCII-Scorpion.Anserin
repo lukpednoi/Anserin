@@ -1,0 +1,20 @@
+{
+  "format": "anserin-wallpaper-v1",
+  "id": "ascii-scorpion",
+  "name": "ASCII Scorpion",
+  "engine": "ascii-scorpion",
+  "preview": "ascii-scorpion-preview.png",
+  "accent": "#5274ff",
+  "defaults": {
+    "preset": "blue",
+    "colorCycle": false,
+    "codeBg": true,
+    "codeScroll": true,
+    "codeSpotlight": true,
+    "scale": 1.0,
+    "cellSize": 7,
+    "crawlSpeed": 1.0,
+    "codeBright": 0.75,
+    "glow": 0.90
+  }
+}

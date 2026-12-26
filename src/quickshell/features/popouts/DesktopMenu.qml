@@ -20,7 +20,7 @@ PanelWindow {
     screen: DesktopMenuController.screen
 
     WlrLayershell.namespace: "desktopmenu"
-    WlrLayershell.layer: WlrLayer.Bottom
+    WlrLayershell.layer: TerminalAppearance.infiniteActive ? WlrLayer.Top : WlrLayer.Bottom
     focusable: desktopMenuWindow.isVisible
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

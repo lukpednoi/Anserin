@@ -137,6 +137,15 @@ QtObject {
                     horizontalFace: "faces/workspaces/PacmanFace.qml",
                     verticalFace: "faces/workspaces/SidePacmanFace.qml",
                     faceFile: "faces/workspaces/PacmanFace.qml"
+                },
+                "solar": {
+                    id: "solar",
+                    name: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.workspaces.style.name.solar", "Solar") : "Solar",
+                    desc: typeof I18n !== "undefined" ? I18n.t("guide.bar.modules.workspaces.style.solar", "Orbiting planet orbs (vertical)") : "Orbiting planet orbs (vertical)",
+                    icon: "󰖟",
+                    horizontalFace: "faces/workspaces/PillsFace.qml",
+                    verticalFace: "faces/workspaces/SideSolarFace.qml",
+                    faceFile: "faces/workspaces/PillsFace.qml"
                 }
             }
         },

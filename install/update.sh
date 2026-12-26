@@ -17,11 +17,25 @@ before="$(cat "$ROOT/version.txt")"
 old_head="$(git -C "$ROOT" rev-parse HEAD)"
 say "Checking for updates…"
 git -C "$ROOT" pull --ff-only --quiet || die "The update could not be applied cleanly; nothing was changed."
+check_inf_desktop_guard() {
+    if command -v python3 >/dev/null 2>&1 && [[ -f "$ROOT/src/scripts/inf-desktop-guard.py" ]]; then
+        if _guard_json="$(python3 "$ROOT/src/scripts/inf-desktop-guard.py" --ensure-built --apply 2>/dev/null)"; then
+            if printf '%s' "$_guard_json" | grep -q '"maintenance": true'; then
+                say "Infinite Desktop is under maintenance (Hyprland update/ABI mismatch detected; feature & shortcuts disabled)."
+            else
+                say "Infinite Desktop plugin verified for current Hyprland version."
+            fi
+        fi
+    fi
+}
+
 if [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$old_head" ]]; then
     say "Anserin $before is already up to date."
+    check_inf_desktop_guard
     exit 0
 fi
 say "Updated Anserin $before → $(cat "$ROOT/version.txt")"
+check_inf_desktop_guard
 
 source "$ROOT/src/scripts/owned-process.sh"
 QS_RUN_DIR="$(realpath -m "${XDG_RUNTIME_DIR:-/run/user/$UID}/anserin")"

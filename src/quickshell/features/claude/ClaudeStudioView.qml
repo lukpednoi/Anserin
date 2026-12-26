@@ -4,14 +4,15 @@ import QtQuick.Layouts
 import "StudioTheme.js" as Th
 
 // Studio Minimal (VS Code Activity Bar Edition — Design 1/3):
-// - Left Rail (25%): 44px VS Code Activity Bar (Files [3] | Commands | Sessions | Settings) + full-height pane,
+// - Left Rail (25%): 44px VS Code Activity Bar (Files | Settings) + the section's pane on top (55%),
 //     "Go to folder" box at its bottom (StudioGoToFolder + StudioFolderNav: cd = a new session in that folder)
 //     * Files: EDITED BY CLAUDE w/ paths + WORKSPACE FILES
-//     * Commands: Filter + Starred top group (230ms hold-drag reorder) + Unstarred below (no duplicate pinned bar)
-//     * Sessions: Recent conversations w/ Resume button (hides from Activity Bar if turned off in Settings)
 //     * Settings: Selectable panel visibility toggles
+//   and under the section, filling the rest of the rail: COMMANDS (filter + Starred top group with 230ms
+//     hold-drag reorder + Unstarred below) — a picked command is typed into the terminal
 // - Center (50%): ClawdMascot + v2.1.326 + ~ + VS Code Tabbed Terminal / File Diff Viewer
-// - Right Rail (25%): Model & Effort slide-down accordion + Token & single-bar Context + spacious Task Checklist
+// - Right Rail (25%): Model & Effort slide-down accordion + Token & single-bar Context + Recent sessions with
+//   one Resume, filling the rest of the rail
 Item {
     id: studio
     property string agent: "claude"         // "claude" | "antigravity": colours and names (StudioTheme.js)
@@ -21,7 +22,7 @@ Item {
     property bool showCloseButton: false
     property bool cursorActive: true
     property bool agentRunning: false
-    property string activeSection: "files" // "files" | "commands" | "sessions" | "settings"
+    property string activeSection: "files" // "files" | "settings"
 
     required property var store              // ClaudeStore (live) — StudioMockData has the same shape for previews
     property bool terminalAutoStart: false
@@ -35,12 +36,15 @@ Item {
     // the AGENTS card (right rail): every agent of the panel with its state; picking one asks the panel to switch
     property var agents: []                  // [{ id, name, running, attention, started }]
     property bool agentsOpen: false
+    property bool skipIntro: false
 
     signal foldRequested()
     signal closeRequested()
     signal toggleRunningRequested()
     signal agentSwitchRequested(string agentId)
     signal agentsToggleRequested()
+    signal skipIntroToggled()
+    signal keybindRecordingChanged(bool recording)
 
     function openFileTab(fileObj) {
         if (!fileObj) return;
@@ -138,8 +142,6 @@ Item {
                         Repeater {
                             model: [
                                 { id: "files", glyph: "󰉋", show: studio.store.showEditedFiles || studio.store.showWorkspaceFiles },
-                                { id: "commands", glyph: "❯_", show: true },
-                                { id: "sessions", glyph: "↺", show: studio.store.showSessions },
                                 { id: "settings", glyph: "⚙", show: true }
                             ]
                             delegate: Item {
@@ -261,48 +263,76 @@ Item {
                         color: Th.c(studio.agent, "#1BFFFFFF")
                     }
 
+                    // Files / Settings on top (as tall as their list, at most 55%), the commands along the bottom
                     Item {
+                        id: sidebarStack
                         Layout.fillWidth: true
                         Layout.fillHeight: true
 
-                        StudioFilesPane {
-                            agent: studio.agent
+                        ColumnLayout {
                             anchors.fill: parent
-                            visible: studio.activeSection === "files"
-                            store: studio.store
-                            activeFileId: studio.activeTabId
-                            onFileActivated: function(f) { studio.openFileTab(f) }
-                        }
+                            spacing: 10
 
-                        // made the first time it shows: the biggest pane
-                        Loader {
-                            anchors.fill: parent
-                            visible: studio.activeSection === "commands"
-                            active: false
-                            onVisibleChanged: if (visible) active = true
-                            sourceComponent: Component {
+                            // Files / Settings take the height their list needs (up to 55% of the rail),
+                            // the commands fill whatever is left
+                            StudioFilesPane {
+                                agent: studio.agent
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Math.min(contentHeight, Math.round(sidebarStack.height * 0.55))
+                                visible: studio.activeSection === "files"
+                                store: studio.store
+                                activeFileId: studio.activeTabId
+                                onFileActivated: function(f) { studio.openFileTab(f) }
+                            }
+
+                            StudioFunctionsPane {
+                                agent: studio.agent
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Math.min(contentHeight, Math.round(sidebarStack.height * 0.55))
+                                visible: studio.activeSection === "settings"
+                                store: studio.store
+                                skipIntro: studio.skipIntro
+                                onSkipIntroToggled: studio.skipIntroToggled()
+                                onKeybindRecordingChanged: function(rec) { studio.keybindRecordingChanged(rec) }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 1
+                                color: Th.c(studio.agent, "#1BFFFFFF")
+                            }
+
+                            // commands: always at the bottom of the left rail (the panel types them into the terminal)
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                spacing: 8
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: "COMMANDS"
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 10
+                                        font.weight: Font.Medium
+                                        font.letterSpacing: 0.6
+                                        color: Th.c(studio.agent, "#9E9388")
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        text: studio.store.allCommands.length + " available"
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 9
+                                        color: Th.c(studio.agent, "#7E746B")
+                                    }
+                                }
+
                                 StudioCommandsPane {
                                     agent: studio.agent
                                     store: studio.store
                                     onCommandTriggered: function(c) { studio.runCommand(c) }
                                 }
                             }
-                        }
-
-                        StudioSessionsPane {
-                            agent: studio.agent
-                            anchors.fill: parent
-                            visible: studio.activeSection === "sessions"
-                            store: studio.store
-                            activeSessionId: studio.store.sessionId
-                            onSessionResumed: function(s) { studio.resumeSession(s) }
-                        }
-
-                        StudioFunctionsPane {
-                            agent: studio.agent
-                            anchors.fill: parent
-                            visible: studio.activeSection === "settings"
-                            store: studio.store
                         }
                     }
 
@@ -363,7 +393,10 @@ Item {
             contextBufferPct: 0
             contextSummaryText: studio.store.contextSummaryText
             contextFreeText: studio.store.contextFreeText
-            checklist: studio.store.checklist
+            store: studio.store
+            recentSessions: studio.store.recentSessions
+            activeSessionId: studio.store.sessionId
+            onSessionResumed: function(s) { studio.resumeSession(s) }
             showContext: studio.agent === "claude"
             usageRows: studio.store.usageRows || null
             usageKnown: studio.store.usageKnown === true

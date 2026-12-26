@@ -1,0 +1,19 @@
+{
+  "format": "anserin-wallpaper-v1",
+  "id": "ascii-eye",
+  "name": "ASCII Eye",
+  "engine": "ascii-eye",
+  "preview": "ascii-eye-preview.png",
+  "accent": "#5ef5e8",
+  "defaults": {
+    "preset": "original",
+    "scale": 1.0,
+    "cellSize": 11,
+    "pupilBase": 0.24,
+    "gazeSens": 1.0,
+    "glow": 0.65,
+    "autoBlink": true,
+    "saccades": true,
+    "pupilReact": true
+  }
+}

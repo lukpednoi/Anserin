@@ -1,5 +1,6 @@
 import QtQuick
-import QtQuick.Shapes
+import Quickshell
+import Quickshell.Hyprland
 import "../../"
 import "../bar"
 import "."
@@ -19,11 +20,19 @@ Item {
     function settle() { railY.snap(panel.activeRailTargetY); }
     function reveal() {}
 
+    // Passive pointer tracker so the starfield beams follow the cursor over buttons, pages, and scrolling lists
+    // without blocking clicks, drags, or wheel events.
+    HoverHandler {
+        id: starHover
+        acceptedButtons: Qt.NoButton
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+    }
+
     Smart.SpringVal { id: railPulse; target: 0.0; stiffness: 180; damping: 0.55; eps: 0.005 }
     readonly property real activeRailTargetY: {
         if (root.fileMode) {
             if (placeLayer.activeSlot) return placeLayer.activeSlotMidY;
-            return chrome.y + chrome.topH + root.s(24) + root.s(22);
+            return chrome.y + chrome.topH + chrome.gap + root.s(24) + root.s(22);
         }
         if (activeModuleHighlight.slot) return moduleColumn.y + activeModuleHighlight.slot.y + activeModuleHighlight.slot.height * 0.5;
         return moduleColumn.y + root.s(22);
@@ -32,9 +41,25 @@ Item {
     // While the panel slides in/out, snap the rail directly instead of running CPU Canvas repaints mid-slide.
     onActiveRailTargetYChanged: if (!root.visible || root.introContent < 0.99) railY.snap(panel.activeRailTargetY)
 
-    opacity: root.introContent
-    // in place (not slid away) while waiting to slide out from the capsule, so it is drawn where it will show
-    transform: Translate { x: root.awaitingUnfold ? 0 : -panel.width * (1 - root.introContent) }
+    readonly property real dots: { const w = QsWindow.window, m = w && w.screen ? Hyprland.monitorFor(w.screen) : null; return m && m.scale > 0 ? m.scale : 1; }
+    visible: root.introContent > 0.001
+    // in place (almost invisible) while waiting for the capsule handoff, then opens with Horizon's star iris
+    opacity: root.awaitingUnfold ? 0.002 : 1
+    layer.enabled: !root.awaitingUnfold && root.introContent > 0.001 && root.introContent < 0.999
+    layer.smooth: true
+    layer.textureSize: Qt.size(Math.max(1, Math.round(width * panel.dots)), Math.max(1, Math.round(height * panel.dots)))
+    layer.effect: ShaderEffect {
+        property variant source
+        property vector2d size: Qt.vector2d(width, height)
+        property color accent: ThemeBackend.mauve
+        property real open: root.introContent
+        fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/night/iris.frag.qsb"
+    }
+
+    // Shrink body height cleanly if the panel window is clamped shorter on small/scaled screens;
+    // unchanged (613 px) on 1600x900 and larger.
+    readonly property real joinRoom: ScreenEdges.modern ? Math.min(root.s(40), Math.max(0, (panel.height - root.s(460)) / 2)) : 0
+    readonly property real bodyH: Math.min(root.s(613), Math.max(root.s(360), panel.height - joinRoom * 2))
 
     // Flat on the screen edge and rounded on the inside; the concave joins sit just above and below it.
     EdgeBackground {
@@ -42,166 +67,101 @@ Item {
         y: (parent.height - height) / 2
         x: 0
         width: parent.width
-        height: root.s(613)
+        height: panel.bodyH
         edge: "left"
         color: ScreenEdges.modern ? ThemeBackend.base : Qt.rgba(ThemeBackend.base.r, ThemeBackend.base.g, ThemeBackend.base.b, 0.97)
         cornerRadius: ScreenEdges.modern ? ScreenEdges.rounding : Math.min(ThemeBackend.borderRadius, root.s(28))
     }
 
-    // Topbar and sidebar as one piece: rounded outside, with a concave inner corner like the frame joins.
-    Shape {
+    // GPU Starfield + nearest-star shooting beams (Precision Orbit Default backdrop)
+    StarFieldBackdrop {
+        id: starField
+        x: body.x
+        y: body.y
+        width: body.width
+        height: body.height
+        active: root.visible && root.introContent > 0.01 && !root.awaitingUnfold
+        staticPreview: !root.visible
+        edge: "left"
+        cornerRadius: body.cornerRadius
+        darkMode: root.darkMode
+        liquidGlass: ThemeBackend.liquidGlass
+        accent: root.cAccent
+        accent2: root.cAccent2
+        pointerX: starHover.point.position.x - x
+        pointerY: starHover.point.position.y - y
+        pointerActive: starHover.hovered && root.introContent > 0.65
+    }
+
+    // Three detached Precision Orbit translucent boxes (Topbar, Page Host, Right Module Rail)
+    // with open starlit gaps so stars and cursor beams flow cleanly between them.
+    Item {
         id: chrome
         objectName: "blank-panel-chrome"
         // the wider left strip, where the panel meets the screen frame, is kept free for a workspace module
         x: root.s(64)
-        y: (parent.height - root.s(613)) / 2 + root.s(12)
+        y: (parent.height - panel.bodyH) / 2 + root.s(12)
         width: parent.width - x - root.s(12)
-        height: root.s(613) - root.s(24)
+        height: panel.bodyH - root.s(24)
         opacity: root.contentShown
         readonly property real topH: root.s(52)
         readonly property real sideW: root.s(64)
-        readonly property real r: Math.min(ThemeBackend.clampedBorderRadius, topH / 2, sideW / 2)
-        preferredRendererType: Shape.CurveRenderer
-        // Liquid Glass: the topbar and the sidebar as one glass piece, an L joined by the same concave
-        // corner as the outline (the union of the two bars, as SurfaceField draws attached surfaces)
-        Item {
-            id: chromeField
-            visible: false
-            readonly property real r: chrome.r
-            readonly property vector2d origin: Qt.vector2d(0, 0)
-            readonly property real smoothing: r
-            readonly property real dpr: 1
-            readonly property vector4d s0: Qt.vector4d(0, 0, chrome.width, chrome.topH)
-            readonly property vector4d s1: Qt.vector4d(chrome.width - chrome.sideW, 0, chrome.sideW, chrome.height)
-            readonly property vector4d s2: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d s3: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d s4: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d s5: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d r0: Qt.vector4d(r, r, 0, r)
-            readonly property vector4d r1: Qt.vector4d(r, r, r, r)
-            readonly property vector4d r2: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d r3: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d r4: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d r5: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d k0: Qt.vector4d(r, r, 0, 0)
-            readonly property vector4d k1: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d o0: Qt.vector4d(0, 0, 0, 0)
-            readonly property vector4d o1: Qt.vector4d(0, 0, 0, 0)
-        }
-        GlassFill { id: chromeGlass; anchors.fill: parent; field: chromeField; tintColor: ThemeBackend.surface0; tintAmount: ThemeBackend.glassTint; sharp: true; frost: ThemeBackend.glassFrost; rim: 0.9; z: -1 }
+        readonly property real gap: root.s(10)
+        readonly property real r: Math.min(ThemeBackend.clampedBorderRadius, root.s(10))
+        readonly property color fillBg: ThemeBackend.liquidGlass ? "transparent"
+            : (root.darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.24) : Qt.rgba(1, 1, 1, 0.34))
+        readonly property color pageFillBg: ThemeBackend.liquidGlass ? "transparent"
+            : (root.darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.16) : Qt.rgba(1, 1, 1, 0.26))
+        readonly property color lineCol: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, root.darkMode ? 0.24 : 0.28)
 
-        ShapePath {
-            fillColor: chromeGlass.active ? "transparent" : (root.darkMode ? Qt.darker(ThemeBackend.surface0, 1.38) : Qt.lighter(ThemeBackend.surface0, 1.04))
-            strokeWidth: -1
-            startX: chrome.r; startY: 0
-            PathLine { x: chrome.width - chrome.r; y: 0 }
-            PathArc { x: chrome.width; y: chrome.r; radiusX: chrome.r; radiusY: chrome.r }
-            PathLine { x: chrome.width; y: chrome.height - chrome.r }
-            PathArc { x: chrome.width - chrome.r; y: chrome.height; radiusX: chrome.r; radiusY: chrome.r }
-            PathLine { x: chrome.width - chrome.sideW + chrome.r; y: chrome.height }
-            PathArc { x: chrome.width - chrome.sideW; y: chrome.height - chrome.r; radiusX: chrome.r; radiusY: chrome.r }
-            PathLine { x: chrome.width - chrome.sideW; y: chrome.topH + chrome.r }
-            PathArc { x: chrome.width - chrome.sideW - chrome.r; y: chrome.topH; radiusX: chrome.r; radiusY: chrome.r; direction: PathArc.Counterclockwise }
-            PathLine { x: chrome.r; y: chrome.topH }
-            PathArc { x: 0; y: chrome.topH - chrome.r; radiusX: chrome.r; radiusY: chrome.r }
-            PathLine { x: 0; y: chrome.r }
-            PathArc { x: chrome.r; y: 0; radiusX: chrome.r; radiusY: chrome.r }
-        }
-        // subtle darker recessed sidebar channel (Style B)
-        ShapePath {
-            fillColor: chromeGlass.active ? "transparent" : (root.darkMode ? Qt.rgba(0.0, 0.0, 0.0, 0.26) : Qt.rgba(0.0, 0.0, 0.0, 0.05))
-            strokeWidth: -1
-            startX: chrome.width - chrome.sideW; startY: chrome.topH
-            PathLine { x: chrome.width; y: chrome.topH }
-            PathLine { x: chrome.width; y: chrome.height - chrome.r }
-            PathArc { x: chrome.width - chrome.r; y: chrome.height; radiusX: chrome.r; radiusY: chrome.r }
-            PathLine { x: chrome.width - chrome.sideW + chrome.r; y: chrome.height }
-            PathArc { x: chrome.width - chrome.sideW; y: chrome.height - chrome.r; radiusX: chrome.r; radiusY: chrome.r }
-            PathLine { x: chrome.width - chrome.sideW; y: chrome.topH }
+        // Box 1: Topbar
+        Rectangle {
+            id: topbarBox
+            x: 0; y: 0
+            width: chrome.width
+            height: chrome.topH
+            radius: chrome.r
+            color: chrome.fillBg
+            border.width: 1
+            border.color: chrome.lineCol
         }
 
-        // Style B (Kinetic Light-Rail): glowing inner-L fiber-optic rail tracing Topbar -> concave fillet -> active sidebar slot + crisp outer hairline rim
-        Canvas {
-            id: railCanvas
-            anchors.fill: parent
-            visible: root.visible
-            readonly property var _k: [
-                root.cAccent.toString(), root.cAccent2.toString(), root.darkMode,
-                railY.value, railPulse.value, width, height, chrome.r
-            ]
-            on_KChanged: if (root.visible) requestPaint()
-            onVisibleChanged: if (visible) requestPaint()
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                if (width <= 12 || height <= 12) return;
+        // Box 2: Page Host Frame
+        Rectangle {
+            id: pageFrameBox
+            x: 0
+            y: chrome.topH + chrome.gap
+            width: chrome.width - chrome.sideW - chrome.gap
+            height: chrome.height - chrome.topH - chrome.gap
+            radius: chrome.r
+            color: chrome.pageFillBg
+            border.width: 1
+            border.color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, root.darkMode ? 0.22 : 0.26)
 
-                const w = width, h = height;
-                const topH = chrome.topH, sideW = chrome.sideW, r = chrome.r;
-                const sx = w - sideW;
-
-                function traceL() {
-                    ctx.beginPath();
-                    ctx.moveTo(r, 0);
-                    ctx.lineTo(w - r, 0);
-                    ctx.arcTo(w, 0, w, r, r);
-                    ctx.lineTo(w, h - r);
-                    ctx.arcTo(w, h, w - r, h, r);
-                    ctx.lineTo(sx + r, h);
-                    ctx.arcTo(sx, h, sx, h - r, r);
-                    ctx.lineTo(sx, topH + r);
-                    ctx.arcTo(sx, topH, sx - r, topH, r);
-                    ctx.lineTo(r, topH);
-                    ctx.arcTo(0, topH, 0, topH - r, r);
-                    ctx.lineTo(0, r);
-                    ctx.arcTo(0, 0, r, 0, r);
-                    ctx.closePath();
-                }
-
-                const acc = root.cAccent;
-                const acc2 = root.cAccent2;
-                const pulse = railPulse.value;
-
-                ctx.save();
-                traceL();
-                ctx.clip();
-
-                const slotMidY = Math.max(topH + r + root.s(8), railY.value - chrome.y);
-                const railGrad = ctx.createLinearGradient(w * 0.25, topH, sx, slotMidY + root.s(40));
-                railGrad.addColorStop(0.0, "transparent");
-                railGrad.addColorStop(0.45, Qt.rgba(acc2.r, acc2.g, acc2.b, 0.45 + pulse * 0.40));
-                railGrad.addColorStop(0.85, Qt.rgba(acc.r, acc.g, acc.b, 0.92));
-                railGrad.addColorStop(1.0, "transparent");
-
-                // Pass 1: soft outer luminous halo
-                ctx.beginPath();
-                ctx.moveTo(r + root.s(40), topH - 1.5);
-                ctx.lineTo(sx - r, topH - 1.5);
-                ctx.arcTo(sx + 1.5, topH - 1.5, sx + 1.5, topH + r, r + 1.5);
-                ctx.lineTo(sx + 1.5, Math.min(h - r, slotMidY + root.s(42)));
-                ctx.lineWidth = root.s(7);
-                ctx.lineCap = "round";
-                ctx.strokeStyle = Qt.rgba(acc.r, acc.g, acc.b, 0.18 + pulse * 0.22);
-                ctx.stroke();
-
-                // Pass 2: crisp inner fiber-optic gradient beam
-                ctx.beginPath();
-                ctx.moveTo(r + root.s(60), topH - 1.5);
-                ctx.lineTo(sx - r, topH - 1.5);
-                ctx.arcTo(sx + 1.5, topH - 1.5, sx + 1.5, topH + r, r + 1.5);
-                ctx.lineTo(sx + 1.5, Math.min(h - r, slotMidY + root.s(34)));
-                ctx.lineWidth = root.s(2.4);
-                ctx.strokeStyle = railGrad;
-                ctx.stroke();
-
-                ctx.restore();
-
-                // Crisp outer L-shape hairline rim
-                traceL();
-                ctx.lineWidth = 1.3;
-                ctx.strokeStyle = root.darkMode ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10);
-                ctx.stroke();
+            // Precision Orbit subtle corner registration mark
+            Text {
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.topMargin: root.s(5)
+                anchors.rightMargin: root.s(9)
+                text: "+"
+                font.family: "JetBrains Mono"
+                font.pixelSize: Math.round(root.s(11))
+                color: Qt.alpha(root.cAccent, 0.48)
             }
+        }
+
+        // Box 3: Right Module Rail
+        Rectangle {
+            id: railFrameBox
+            x: chrome.width - chrome.sideW
+            y: chrome.topH + chrome.gap
+            width: chrome.sideW
+            height: chrome.height - chrome.topH - chrome.gap
+            radius: chrome.r
+            color: chrome.fillBg
+            border.width: 1
+            border.color: chrome.lineCol
         }
     }
 
@@ -256,12 +216,14 @@ Item {
         scale: edSc.value
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: Math.min(ThemeBackend.clampedBorderRadius, root.s(8))
             color: editMa.containsMouse
-                ? Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18)
-                : (root.darkMode ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.06))
-            border.width: editMa.containsMouse ? 1 : 0
-            border.color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.42)
+                ? Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.16)
+                : (root.darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.26) : Qt.rgba(1, 1, 1, 0.36))
+            border.width: 1
+            border.color: editMa.containsMouse
+                ? Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.62)
+                : Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, root.darkMode ? 0.22 : 0.26)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
         Text {
@@ -292,26 +254,27 @@ Item {
         y: editButton.y
         width: root.s(32); height: width
         Smart.SpringVal { id: flSc; target: folderMa.pressed ? 0.86 : (folderMa.containsMouse ? 1.08 : 1.0); stiffness: 520; damping: 0.42; eps: 0.001 }
-        Smart.SpringVal { id: flGeoM; target: root.fileMode ? 1.0 : 0.0; stiffness: 420; damping: 0.44; eps: 0.002 }
         scale: flSc.value
-        Smart.SmartGeoShape {
+        Rectangle {
             anchors.fill: parent
-            fromShape: "circle"
-            toShape: "squircle"
-            morph: flGeoM.value
-            fill: root.fileMode
-                ? root.cAccent
+            radius: Math.min(ThemeBackend.clampedBorderRadius, root.s(8))
+            color: root.fileMode
+                ? Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18)
                 : (folderMa.containsMouse
-                    ? Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18)
-                    : (root.darkMode ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.06)))
-            fill2: root.fileMode ? root.cAccent2 : "transparent"
+                    ? Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.16)
+                    : (root.darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.26) : Qt.rgba(1, 1, 1, 0.36)))
+            border.width: 1
+            border.color: (root.fileMode || folderMa.containsMouse)
+                ? Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.68)
+                : Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, root.darkMode ? 0.22 : 0.26)
+            Behavior on color { ColorAnimation { duration: 150 } }
         }
         Text {
             anchors.centerIn: parent
             text: root.fileMode ? "󰝰" : "󰉋"
             font.family: ThemeBackend.iconFont
             font.pixelSize: root.s(15)
-            color: root.fileMode ? root.cOnAccent : (folderMa.containsMouse ? root.cAccent : ThemeBackend.subtext0)
+            color: root.fileMode ? root.cAccent : (folderMa.containsMouse ? root.cAccent : ThemeBackend.subtext0)
         }
         MouseArea {
             id: folderMa
@@ -357,7 +320,7 @@ Item {
         crumbListModel: root.crumbs
         x: folderButton.x + folderButton.width + root.s(10)
         y: chrome.y
-        width: cornerHub.x - root.s(10) - x
+        width: Math.max(0, cornerHub.x - root.s(10) - x)
         height: chrome.topH
     }
 
@@ -367,9 +330,9 @@ Item {
     // The folder button slides the modules down out while the places come down in behind them, and back up.
     Item {
         id: sideClip
-        y: chrome.y + chrome.topH
+        y: chrome.y + chrome.topH + chrome.gap
         width: panel.width
-        height: chrome.height - chrome.topH
+        height: chrome.height - chrome.topH - chrome.gap
         clip: true
         Item {
             id: sideInner
@@ -395,10 +358,10 @@ Item {
         y: slotY - root.s(5)
         width: moduleColumn.width - root.s(17)
         height: slot ? slot.height + root.s(10) : 0
-        radius: Math.min(ThemeBackend.clampedBorderRadius, root.s(14))
-        color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.22)
-        border.width: 1.4
-        border.color: root.cAccent
+        radius: Math.min(ThemeBackend.clampedBorderRadius, root.s(8))
+        color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.14)
+        border.width: 1.2
+        border.color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.62)
         Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
         Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
     }
@@ -427,7 +390,7 @@ Item {
         property Item hoverSlot: null
         opacity: root.contentShown
         x: chrome.x + chrome.width - chrome.sideW
-        y: chrome.y + chrome.topH + root.s(24)
+        y: chrome.y + chrome.topH + chrome.gap + root.s(12)
         width: chrome.sideW
         spacing: root.s(8)
         // empty cells share what the modules leave, down to the foot of the sidebar (as in Edit module)
@@ -437,7 +400,7 @@ Item {
             if (heights[id] === h) return;
             const next = Object.assign({}, heights); next[id] = h; heights = next;
         }
-        readonly property var cellLayout: PanelLayout.cellLayout(chrome.height - chrome.topH - root.s(24) - root.s(12), spacing, heights, root.s(PanelLayout.emptyCell))
+        readonly property var cellLayout: PanelLayout.cellLayout(chrome.height - chrome.topH - chrome.gap - root.s(24), spacing, heights, root.s(PanelLayout.emptyCell))
         readonly property real emptyH: cellLayout.emptyH
         Repeater {
             id: moduleRepeater
@@ -529,9 +492,9 @@ Item {
             opacity: root.contentShown
             x: chrome.x + chrome.width - chrome.sideW + root.s(1.5)
             y: Math.max(root.s(8), Math.min(sideClip.height - height - root.s(8), railY.value - sideClip.y - height * 0.5))
-            width: root.s(3)
+            width: root.s(2.5)
             height: root.s(26)
-            radius: width * 0.5
+            radius: 1
             gradient: Gradient {
                 orientation: Gradient.Vertical
                 GradientStop { position: 0.0; color: root.cAccent }
@@ -544,17 +507,17 @@ Item {
         id: sideWheel
         panelHost: root
         x: chrome.x + chrome.width - chrome.sideW
-        y: chrome.y + chrome.topH
+        y: chrome.y + chrome.topH + chrome.gap
         width: chrome.sideW
-        height: chrome.height - chrome.topH
+        height: chrome.height - chrome.topH - chrome.gap
     }
 
     PanelPagesHost {
         id: host
         panelHost: root
-        x: chrome.x
-        y: chrome.y + chrome.topH + root.s(12)
-        width: chrome.width - chrome.sideW - root.s(12)
-        height: chrome.height - chrome.topH - root.s(12)
+        x: chrome.x + root.s(6)
+        y: chrome.y + chrome.topH + chrome.gap + root.s(6)
+        width: chrome.width - chrome.sideW - chrome.gap - root.s(12)
+        height: chrome.height - chrome.topH - chrome.gap - root.s(12)
     }
 }

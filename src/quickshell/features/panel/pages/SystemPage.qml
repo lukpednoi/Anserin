@@ -8,6 +8,7 @@ import "."
 Item {
     id: page
     property bool active: false
+    property bool frameless: false
     readonly property string style: PanelLayout.style("system")
 
     SystemFeed {
@@ -30,7 +31,7 @@ Item {
     Component { id: horizon; NightLooks.HorizonModule { module: "system"; active: page.active } }
     Component { id: graphs; SystemGraphs { feed: sysFeed; visible: page.active } }
     Component { id: rings; SystemRings { feed: sysFeed; visible: page.active } }
-    Component { id: bubble; BubbleMonitor { active: page.active } }
-    Component { id: smart; SystemSmart { feed: sysFeed; visible: page.active } }
-    Component { id: minimal; SystemMinimal { feed: sysFeed; visible: page.active } }
+    Component { id: bubble; BubbleMonitor { active: page.active; frameless: page.frameless } }
+    Component { id: smart; SystemSmart { feed: sysFeed; frameless: page.frameless; visible: page.active } }
+    Component { id: minimal; SystemMinimal { feed: sysFeed; frameless: page.frameless; visible: page.active } }
 }

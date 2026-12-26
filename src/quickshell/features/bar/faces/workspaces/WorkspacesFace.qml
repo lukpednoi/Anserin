@@ -222,17 +222,24 @@ Item {
         return idx >= 0 ? idx : -1;
     }
 
+    property bool _stopping: false
+
     Component.onCompleted: {
         let de = SystemInfo.desktopEnv ? SystemInfo.desktopEnv.toLowerCase() : "";
         root.isSway = de.indexOf("sway") !== -1;
         syncNiriSubscription();
         if (root.isSway && root.moduleActive) {
             swayPoller.running = true;
+            swayWaiter.running = true;
         }
         syncModel();
     }
 
     Component.onDestruction: {
+        root._stopping = true;
+        swayRestartTimer.stop();
+        swayPoller.running = false;
+        swayWaiter.running = false;
         if (niriSubscribed) NiriState.unsubscribe();
     }
 
@@ -240,13 +247,14 @@ Item {
         syncNiriSubscription();
         if (!moduleActive) {
             if (isSway) {
+                swayRestartTimer.stop();
                 swayPoller.running = false;
                 swayWaiter.running = false;
             }
         } else {
             if (isSway) {
-                swayPoller.running = false;
-                swayPoller.running = true;
+                if (!swayPoller.running) swayPoller.running = true;
+                if (!swayWaiter.running) swayWaiter.running = true;
             }
         }
     }
@@ -277,11 +285,17 @@ Item {
                     root.swayActiveIndex = activeIdx;
                     root.swayOccupiedMap = occ;
                 } catch (e) {}
+            }
+        }
+    }
 
-                swayWaiter.running = false;
-                if (root.moduleActive && root.isSway) {
-                    swayWaiter.running = true;
-                }
+    Timer {
+        id: swayRestartTimer
+        interval: 1000
+        repeat: false
+        onTriggered: {
+            if (!root._stopping && root.moduleActive && root.isSway && !swayWaiter.running) {
+                swayWaiter.running = true;
             }
         }
     }
@@ -290,14 +304,22 @@ Item {
         id: swayWaiter
         running: false
         command: [
-            "bash",
-            "-c",
-            "swaymsg -t subscribe -m '[\"workspace\", \"window\"]' 2>/dev/null | grep -m 1 -E '\"change\"'"
+            "swaymsg",
+            "-t",
+            "subscribe",
+            "-m",
+            "[\"workspace\", \"window\"]"
         ]
-        onExited: {
-            swayPoller.running = false;
-            if (root.moduleActive && root.isSway) {
-                swayPoller.running = true;
+        stdout: SplitParser {
+            onRead: data => {
+                if (data && data.indexOf("\"change\"") !== -1 && !root._stopping && root.moduleActive && root.isSway && !swayPoller.running) {
+                    swayPoller.running = true;
+                }
+            }
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 127 && !root._stopping && root.moduleActive && root.isSway) {
+                swayRestartTimer.restart();
             }
         }
     }

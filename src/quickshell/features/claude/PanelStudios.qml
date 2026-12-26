@@ -40,6 +40,9 @@ Item {
                 cursorActive: !studios.stage.isAg && studios.stage.loggedIn && studios.stage.inStudio && !studios.stage.folded && studios.stage.exitP < 0.5
                 agents: studios.stage.agentList
                 agentsOpen: studios.stage.agentsOpen
+                skipIntro: studios.stage.skipIntro
+                onSkipIntroToggled: studios.stage.setSkipIntro(!studios.stage.skipIntro)
+                onKeybindRecordingChanged: function(rec) { studios.stage.keybindRecording = rec }
                 onAgentsToggleRequested: studios.stage.agentsOpen = !studios.stage.agentsOpen
                 onAgentSwitchRequested: function(id) { studios.stage.switchTo(id) }
                 onFoldRequested: studios.stage.startFold()
@@ -70,6 +73,9 @@ Item {
                 cursorActive: studios.stage.isAg && studios.stage.loggedIn && studios.stage.inStudio && !studios.stage.folded && studios.stage.exitP < 0.5
                 agents: studios.stage.agentList
                 agentsOpen: studios.stage.agentsOpen
+                skipIntro: studios.stage.skipIntro
+                onSkipIntroToggled: studios.stage.setSkipIntro(!studios.stage.skipIntro)
+                onKeybindRecordingChanged: function(rec) { studios.stage.keybindRecording = rec }
                 onAgentsToggleRequested: studios.stage.agentsOpen = !studios.stage.agentsOpen
                 onAgentSwitchRequested: function(id) { studios.stage.switchTo(id) }
                 onFoldRequested: studios.stage.startFold()

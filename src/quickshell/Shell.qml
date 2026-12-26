@@ -465,9 +465,6 @@ ShellRoot {
         SysNotif.checkBattery();
         // anyone still on the old Default interface moves to Anserin once (its settings are kept)
         AnserinMode.migrate();
-        // weather warnings from the forecast, and official warnings for this location (Settings → Weather)
-        WeatherAlerts.isQuietNow();
-        GovAlerts.refresh();
         // update posts: checks GitHub a minute after start, then every 6 hours (Settings → Update)
         Updates.localVersion;
     }

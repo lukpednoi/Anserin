@@ -15,6 +15,7 @@ Item {
     required property Item host
     property real renderScale: 1
     property real pageScale: 1
+    readonly property bool frameless: Boolean(host && host.frameless)
 
     width: 625
     height: 565
@@ -28,15 +29,15 @@ Item {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: Math.min(ThemeBackend.clampedBorderRadius, 22)
-        color: st ? st.cPageBg : ThemeBackend.base
-        border.width: 1
+        radius: stage.frameless ? 0 : Math.min(ThemeBackend.clampedBorderRadius, 22)
+        color: stage.frameless ? "transparent" : (st ? st.cPageBg : ThemeBackend.base)
+        border.width: stage.frameless ? 0 : 1
         border.color: st ? st.cOutline : ThemeBackend.surface2
-        clip: true
+        clip: !stage.frameless
 
         readonly property var st: musicState
 
-        readonly property bool orbsEnabled: Boolean(st && st.showBgOrbs)
+        readonly property bool orbsEnabled: !stage.frameless && Boolean(st && st.showBgOrbs)
         readonly property real orbitPhase: st ? st.orbitTime : 0.7
 
         Rectangle {
@@ -44,14 +45,14 @@ Item {
             anchors.fill: parent
             radius: card.radius
             visible: false
-            layer.enabled: true
+            layer.enabled: !stage.frameless
         }
 
         // Rounded-corner clipped visual interior (Orbs + optical sheen + right clipped vinyl stage)
         Item {
             id: clippedInterior
             anchors.fill: parent
-            layer.enabled: true
+            layer.enabled: !stage.frameless
             layer.effect: MultiEffect {
                 maskEnabled: true
                 maskSource: cardMask
@@ -137,6 +138,7 @@ Item {
             // 2. Subtle optical glass sheen across the card surface
             Rectangle {
                 anchors.fill: parent
+                visible: !stage.frameless
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop { position: 0.0; color: card.st && card.st.isLight ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.045) }

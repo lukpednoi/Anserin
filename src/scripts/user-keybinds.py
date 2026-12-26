@@ -4,7 +4,7 @@
   user-keybinds.py list                          JSON for the page
   user-keybinds.py set-user <id> <keys>          move one of the user's own binds (id = its original keys)
   user-keybinds.py reset-user <id>               put it back on its original keys
-  user-keybinds.py set-anserin <id> <keys>       Anserin's own shortcut (clipboard, control, lock, screenshot)
+  user-keybinds.py set-anserin <id> <keys>       Anserin's own shortcut (clipboard, control, lock, screenshot, wallpaper, left-panel, right-panel, ai-panel)
   user-keybinds.py reset-anserin <id>
 
 The user's binds are read from their Hyprland Lua config by hypr-binds-read.lua (it records every hl.bind without
@@ -34,7 +34,17 @@ MODS = {'SHIFT': 1, 'CAPS': 2, 'CTRL': 4, 'CONTROL': 4, 'ALT': 8, 'MOD2': 16, 'M
 MOD_ORDER = [(64, 'SUPER'), (4, 'CTRL'), (8, 'ALT'), (1, 'SHIFT')]
 MODIFIER_KEYS = {'super_l', 'super_r', 'control_l', 'control_r', 'alt_l', 'alt_r', 'shift_l', 'shift_r', 'meta_l',
                  'meta_r', 'iso_level3_shift'}
-ANSERIN_IDS = {'clipboard', 'control', 'lock', 'screenshot'}
+ANSERIN_LABELS = {
+    'clipboard': 'Clipboard',
+    'control': 'Control Center',
+    'lock': 'Lock screen',
+    'screenshot': 'Screenshot',
+    'wallpaper': 'Wallpaper',
+    'left-panel': 'Left panel',
+    'right-panel': 'Right panel',
+    'ai-panel': 'AI panel',
+}
+ANSERIN_IDS = set(ANSERIN_LABELS)
 GROUPS = ['apps', 'windows', 'workspaces', 'media', 'other']
 
 MEDIA_LABELS = {
@@ -272,12 +282,21 @@ def anserin_items(choices):
     except (OSError, ValueError):
         state = []
     items = []
+    seen = set()
     for item in state:
-        if item.get('id') not in ANSERIN_IDS:
+        aid = item.get('id')
+        if aid not in ANSERIN_IDS:
             continue
-        items.append({'id': item['id'], 'label': item.get('label', item['id']), 'icon': item.get('icon', '󰌌'),
+        seen.add(aid)
+        items.append({'id': aid, 'label': item.get('label', aid), 'icon': item.get('icon', '󰌌'),
                       'keys': item.get('keys', ''), 'wanted': item.get('wanted', ''),
-                      'changed': item['id'] in choices['anserin']})
+                      'changed': aid in choices['anserin']})
+    for aid, label in ANSERIN_LABELS.items():
+        if aid in seen:
+            continue
+        picked = choices['anserin'].get(aid, '')
+        items.append({'id': aid, 'label': label, 'icon': '󰚩' if aid == 'ai-panel' else '󰌌',
+                      'keys': picked, 'wanted': picked, 'changed': aid in choices['anserin']})
     return items
 
 
@@ -358,6 +377,17 @@ def owner_of(target, skip_user=None, skip_anserin=None):
         if desc.startswith('Anserin Scrollable'):
             return 'Anserin Scrollable Tiling'
         return desc or 'another bind'
+    try:
+        for item in json.loads((STATE / 'keybinds.json').read_text()):
+            if not item.get('keys'):
+                continue
+            label = item.get('label') or item.get('id', '')
+            if skip_anserin and label == skip_anserin:
+                continue
+            if ident(item['keys']) == target:
+                return 'Anserin ' + label
+    except (OSError, ValueError):
+        pass
     return ''
 
 
@@ -430,7 +460,7 @@ def reset_user(rid):
 
 
 def anserin_label(aid):
-    return {'clipboard': 'Clipboard', 'control': 'Control Center', 'lock': 'Lock screen', 'screenshot': 'Screenshot'}[aid]
+    return ANSERIN_LABELS[aid]
 
 
 def run_anserin_keys():
@@ -459,6 +489,13 @@ def reset_anserin(aid):
         return ''
     save_choices(choices)
     run_anserin_keys()
+    try:
+        state = json.loads((STATE / 'keybinds.json').read_text())
+        for item in state:
+            if item.get('id') == aid:
+                return item.get('keys', '')
+    except (OSError, ValueError):
+        pass
     return ''
 
 

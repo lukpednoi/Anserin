@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 # Pan / move / resize: 'anserin' ways are fixed; 'custom' uses the keys below (defaults as in the original repo).
-INFINITE_DEFAULTS = dict(toggleShortcut='SUPER + CTRL', panMode='anserin', panKeys='SUPER + ALT',
+INFINITE_DEFAULTS = dict(enabled=True, toggleShortcut='SUPER + CTRL', panMode='anserin', panKeys='SUPER + ALT',
                          navigateMode='anserin', navigateKeys='SUPER',
                          moveMode='anserin', moveKeys='SUPER + SHIFT', resizeMode='anserin', resizeKeys='SUPER + CTRL',
                          cellScale=100)
@@ -84,7 +84,9 @@ def check_infinite_keys(kind, value, current, bindings):
 def normalize_infinite(infinite):
     if not isinstance(infinite, dict):
         infinite = {}
-    result = dict(toggleShortcut=toggle_shortcut(infinite.get('toggleShortcut', 'SUPER + CTRL')))
+    result = dict(
+        enabled=infinite.get('enabled') if isinstance(infinite.get('enabled'), bool) else True,
+        toggleShortcut=toggle_shortcut(infinite.get('toggleShortcut', 'SUPER + CTRL')))
     for mode in ('panMode', 'navigateMode', 'moveMode', 'resizeMode'):
         result[mode] = infinite.get(mode) if infinite.get(mode) in ('anserin', 'custom') else 'anserin'
     for keys in ('panKeys',) + ARROW_KINDS:
@@ -210,8 +212,11 @@ def render(settings, palette):
     infinite = settings['infiniteDesktop']
     module = json.dumps(str(ROOT / 'src/scripts/infinite-desktop-v2/desktop.lua'))
     layout_file = json.dumps(str(ROOT / 'src/scripts/infinite-desktop-v2/layout.lua'))
-    state = json.dumps(str(Path.home() / '.local/state/anserin/infinite-desktop-v2.lua'))
-    options = ''.join(f'{lua_key} = {json.dumps(infinite[key])}, ' for lua_key, key in (
+    state_root = Path(os.environ.get('XDG_STATE_HOME') or str(Path.home() / '.local/state')) / 'anserin'
+    state = json.dumps(str(state_root / 'infinite-desktop-v2.lua'))
+    guard_file = json.dumps(str(state_root / 'inf-desktop-guard.lua'))
+    options = f'enabled = {str(infinite["enabled"]).lower()}, guard_file = {guard_file}, '
+    options += ''.join(f'{lua_key} = {json.dumps(infinite[key])}, ' for lua_key, key in (
         ('toggle_shortcut', 'toggleShortcut'), ('pan_mode', 'panMode'), ('pan_keys', 'panKeys'),
         ('navigate_mode', 'navigateMode'), ('navigate_keys', 'navigateKeys'), ('move_mode', 'moveMode'), ('move_keys', 'moveKeys'),
         ('resize_mode', 'resizeMode'), ('resize_keys', 'resizeKeys'), ('cell_scale', 'cellScale')))

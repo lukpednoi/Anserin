@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import "../../../"
@@ -24,6 +25,7 @@ Rectangle {
     property bool shown: true
     property bool preview: false            // Edit panel: no scanning, no input
     property bool still: false              // Edit panel's style cards: stops once its opening has played
+    property bool frameless: false
     readonly property bool blackHoleMode: style === "gargantua"
 
     // a still card runs only long enough to settle, then stays as it is
@@ -57,13 +59,13 @@ Rectangle {
     readonly property real hubPosXRatio: 0.50
     readonly property real hubPosYRatio: 0.37
 
-    radius: NetLook.cardRadius
-    color: blackHoleMode ? "#020204" : ThemeBackend.base
-    border.width: 1
+    radius: page.frameless ? 0 : NetLook.cardRadius
+    color: page.frameless ? "transparent" : (blackHoleMode ? "#020204" : ThemeBackend.base)
+    border.width: page.frameless ? 0 : 1
     border.color: blackHoleMode
         ? Qt.rgba(0.94, 0.77, 0.49, store.currentPower ? 0.28 : 0.16)
         : Qt.alpha(modeAccent, store.currentPower ? 0.36 : 0.22)
-    clip: true
+    clip: !page.frameless
     Behavior on border.color { ColorAnimation { duration: 350 } }
 
     // ---------- Radar: the constellation, the connected bar ----------
@@ -137,10 +139,39 @@ Rectangle {
             winVisible: page.winVisible
         }
     }
+    Item {
+        id: bhFeatherMask
+        anchors.fill: parent
+        visible: false
+        readonly property bool activeMask: page.frameless && page.blackHoleMode
+        layer.enabled: activeMask
+        Item {
+            id: bhFeatherSrc
+            anchors.fill: parent
+            visible: false
+            layer.enabled: bhFeatherMask.activeMask
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 34
+                radius: 32
+                color: "#ffffff"
+            }
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: bhFeatherSrc
+            blurEnabled: true
+            blur: 1.0
+            blurMax: 64
+            autoPaddingEnabled: false
+        }
+    }
     Loader {
         id: radarLoader
         anchors.fill: parent
         z: 3
+        layer.enabled: page.frameless && page.blackHoleMode
+        layer.effect: MultiEffect { maskEnabled: true; maskSource: bhFeatherMask }
         active: page.blackHoleMode || page.showRadar || opacity > 0.01
         sourceComponent: page.blackHoleMode ? blackHoleComp : radarComp
         opacity: (page.blackHoleMode || page.showRadar) ? 1.0 : 0.0

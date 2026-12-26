@@ -8,7 +8,7 @@ import "StudioTheme.js" as Th
 // - Usage: current session + current week plan limits (hidden until Claude's first answer)
 // - Model: Model & Effort slide-down rows (StudioModelEffortAccordion)
 // - Context: context window used, one bar (used | free | autocompact buffer)
-// - Tasks: Claude's task checklist, filling the rest of the rail
+// - Sessions: recent rooms with one Resume, filling the rest of the rail (StudioSessionsPane, the panel's own)
 Rectangle {
     id: rail
     property string agent: "claude"         // "claude" | "antigravity": colours and names (StudioTheme.js)
@@ -24,8 +24,11 @@ Rectangle {
     // plan limits come from the session's statusLine once Claude has answered; rows stay hidden until then
     property bool sessionLimitKnown: false
     property bool weekLimitKnown: false
-    property var checklist: []            // [{ id, text, status: pending | in_progress | completed }]
-    readonly property int doneCount: checklist.filter(t => t.status === "completed").length
+    // recent rooms (StudioSessionsPane) — the store's list and the room that is running now
+    property var store: null              // ClaudeStore / AgStore
+    property string activeSessionId: ""
+    property var recentSessions: []
+    readonly property int recentCount: recentSessions ? recentSessions.length : 0
     property real sessionUsedPct: 0.00
     property string sessionResetText: "Resets 8:29am (Asia/Bangkok)"
     property real weekUsedPct: 0.99
@@ -45,10 +48,11 @@ Rectangle {
     property bool agentsOpen: false
 
     // the cards the Antigravity intro draws as wireframe boxes
-    function cardItems() { return [usageCard, modelCard, tasksCard]; }
+    function cardItems() { return [usageCard, modelCard, sessionsCard]; }
 
     signal modelPicked(int index)
     signal effortPicked(int index)
+    signal sessionResumed(var sessionObj)
     signal agentsOpenToggled()
     signal agentPicked(string agentId)
 
@@ -222,9 +226,9 @@ Rectangle {
             }
         }
 
-        // ---- Tasks ----
+        // ---- Sessions: recent rooms to resume (the same pane the left rail used to hold) ----
         Rectangle {
-            id: tasksCard
+            id: sessionsCard
             Layout.fillWidth: true
             radius: 10
             color: Th.c(rail.agent, "#0F0C0B")
@@ -241,71 +245,38 @@ Rectangle {
                 spacing: 10
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "Tasks"; font.family: "Google Sans"; font.pixelSize: 15; font.weight: Font.Medium; color: Th.c(rail.agent, "#FAF4EC") }
+                    Text { text: "Sessions"; font.family: "Google Sans"; font.pixelSize: 15; font.weight: Font.Medium; color: Th.c(rail.agent, "#FAF4EC") }
                     Item { Layout.fillWidth: true }
                     Text {
-                        text: rail.agentRunning ? "● Active" : (rail.checklist.length ? rail.doneCount + " / " + rail.checklist.length + " done" : "")
+                        text: rail.recentCount ? rail.recentCount + " recent" : ""
                         font.family: "Google Sans"
                         font.pixelSize: 11
-                        color: rail.agentRunning ? Th.c(rail.agent, "#FFAA7A") : Th.c(rail.agent, "#8E8379")
+                        color: Th.c(rail.agent, "#8E8379")
                     }
                 }
-                Flickable {
+                Text {
+                    visible: rail.recentCount === 0
+                    Layout.fillWidth: true
+                    text: Th.name(rail.agent) + "'s recent rooms show up here"
+                    font.family: "Google Sans"
+                    font.pixelSize: 12
+                    color: Th.c(rail.agent, "#8E8379")
+                    wrapMode: Text.WordWrap
+                }
+                StudioSessionsPane {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    contentHeight: checkCol.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    ColumnLayout {
-                        id: checkCol
-                        width: parent.width
-                        spacing: 4
-
-                        Text {
-                            visible: rail.checklist.length === 0
-                            Layout.fillWidth: true
-                            text: rail.agentRunning ? Th.name(rail.agent) + " is working…" : Th.name(rail.agent) + "'s task list shows up here"
-                            font.family: "Google Sans"
-                            font.pixelSize: 12
-                            color: Th.c(rail.agent, "#8E8379")
-                            wrapMode: Text.WordWrap
-                        }
-
-                        Repeater {
-                            model: rail.checklist.map(t => t.status === "completed"
-                                ? { mark: "✓", label: t.text, col: Th.c(rail.agent, "#92CF94") }
-                                : (t.status === "in_progress"
-                                    ? { mark: "●", label: t.text, col: Th.c(rail.agent, "#FFAA7A") }
-                                    : { mark: "○", label: t.text, col: Th.c(rail.agent, "#C8BEB4") }))
-                            delegate: RowLayout {
-                                id: chkRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 26
-                                spacing: 8
-                                Text {
-                                    text: chkRow.modelData.mark
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 11
-                                    color: chkRow.modelData.col
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: chkRow.modelData.label
-                                    font.family: "Google Sans"
-                                    font.pixelSize: 13
-                                    color: chkRow.modelData.col
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
-                    }
+                    visible: rail.recentCount > 0
+                    agent: rail.agent
+                    store: rail.store
+                    showHeading: false
+                    activeSessionId: rail.activeSessionId
+                    onSessionResumed: function(s) { rail.sessionResumed(s) }
                 }
             }
         }
 
-        // ---- AGENTS: switch the panel to another agent (opens upward over Tasks; folds back down) ----
+        // ---- AGENTS: switch the panel to another agent (opens upward over Sessions; folds back down) ----
         StudioAgentsCard {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight

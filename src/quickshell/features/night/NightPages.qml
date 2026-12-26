@@ -105,10 +105,10 @@ Item {
         width: view.hub.s(565); height: view.hub.s(525)
         readonly property bool light: (0.2126 * ThemeBackend.base.r + 0.7152 * ThemeBackend.base.g + 0.0722 * ThemeBackend.base.b) > 0.5
         visible: view.hub.fileMode || view.own
-        Rectangle { anchors.fill: parent; anchors.margins: view.hub.fileMode ? -8 : 0; radius: view.hub.fileMode ? 24 : 18; color: ThemeBackend.base; visible: guest.light }
+        Rectangle { anchors.fill: parent; anchors.margins: view.hub.fileMode ? -8 : 0; radius: view.hub.fileMode ? 24 : 18; color: ThemeBackend.base; visible: guest.light && (view.hub.fileMode || view.floating) }
         ClippingRectangle {
             anchors.fill: parent
-            radius: 18
+            radius: (view.hub.fileMode || view.floating) ? 18 : 0
             color: "transparent"
             Loader {
                 id: module
@@ -122,6 +122,7 @@ Item {
                     if ("panel" in item) item.panel = view.hub;
                     if ("screenName" in item) item.screenName = Qt.binding(() => view.hub.screenName);
                     if ("active" in item) item.active = Qt.binding(() => view.hub.visible && !view.hub.fileMode);
+                    if ("frameless" in item) item.frameless = Qt.binding(() => !view.floating);
                 }
             }
         }

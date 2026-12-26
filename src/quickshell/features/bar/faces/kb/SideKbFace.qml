@@ -1,11 +1,7 @@
 import QtQuick
-import QtQuick.Layouts
-import QtQuick.Window
-import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
-import Quickshell.Services.SystemTray
+import Quickshell.Hyprland
 import "../../../../ui"
 import "../../../../"
 
@@ -54,11 +50,16 @@ Item {
     property bool showLayout: (!barWindow || isPreview) ? true : false
     property alias kbPill: kbBtn
     readonly property bool isNiri: NiriState.isNiri
-    property bool isSway: false
+    readonly property bool isSway: (SystemInfo.desktopEnv || "").toLowerCase().indexOf("sway") !== -1
+    readonly property bool isActive: !root.isPreview && (!module || module.moduleActive)
+    readonly property bool useHyprlandEvents: !root.isNiri && !root.isSway && typeof Hyprland !== "undefined"
     property bool niriSubscribed: false
+    property bool _stopping: false
+    property bool _stopWaiterExpected: false
+    property bool _refreshPending: false
 
     function syncNiriSubscription() {
-        let want = isNiri && !root.isPreview && (!module || module.moduleActive);
+        let want = isNiri && root.isActive && !root._stopping;
         if (want === niriSubscribed) return;
         niriSubscribed = want;
         if (want) NiriState.subscribe();
@@ -72,42 +73,82 @@ Item {
         if (barWindow) barWindow.fastPollerLoaded = true;
     }
 
+    function refreshLayout() {
+        if (root._stopping || !root.isActive || root.isNiri) return;
+        if (kbPoller.running) {
+            root._refreshPending = true;
+            return;
+        }
+        root._refreshPending = false;
+        kbPoller.running = true;
+    }
+
+    function syncWatchers() {
+        root.syncNiriSubscription();
+        if (root._stopping || !root.isActive || root.isNiri) {
+            kbRefreshTimer.stop();
+            kbPoller.running = false;
+            if (kbWaiter.running) {
+                root._stopWaiterExpected = true;
+                kbWaiter.running = false;
+            }
+            if (root.isNiri && root.isActive && !root._stopping) root.applyNiriLayout();
+            return;
+        }
+        if (!root.isSway && kbWaiter.running) {
+            root._stopWaiterExpected = true;
+            kbWaiter.running = false;
+        }
+        root.refreshLayout();
+    }
+
+    onIsActiveChanged: root.syncWatchers()
+    onIsNiriChanged: root.syncWatchers()
+    onIsSwayChanged: root.syncWatchers()
+
     Component.onCompleted: {
-        let de = SystemInfo.desktopEnv ? SystemInfo.desktopEnv.toLowerCase() : "";
-        root.isSway = de.indexOf("sway") !== -1;
-        syncNiriSubscription();
-        if (root.isNiri) applyNiriLayout();
+        Qt.callLater(root.syncWatchers);
     }
 
     Component.onDestruction: {
-        if (niriSubscribed) NiriState.unsubscribe();
+        root._stopping = true;
+        root._stopWaiterExpected = true;
+        kbRefreshTimer.stop();
+        kbPoller.running = false;
+        kbWaiter.running = false;
+        if (niriSubscribed) {
+            niriSubscribed = false;
+            NiriState.unsubscribe();
+        }
     }
 
     Connections {
         target: NiriState
-        enabled: root.isNiri
+        enabled: root.isNiri && root.isActive && !root._stopping
         function onShortKeyboardLayoutChanged() { root.applyNiriLayout(); }
         function onKeyboardReadyChanged() { root.applyNiriLayout(); }
     }
 
     Connections {
-        target: (!root.isPreview && module) ? module : null
-        function onModuleActiveChanged() {
-            root.syncNiriSubscription();
-            if (root.isNiri) return;
-            if (module && !module.moduleActive) {
-                kbPoller.running = false;
-                kbWaiter.running = false;
-            } else {
-                kbPoller.running = false;
-                kbPoller.running = true;
+        target: typeof Hyprland !== "undefined" ? Hyprland : null
+        enabled: root.useHyprlandEvents && root.isActive && !root._stopping
+        function onRawEvent(event) {
+            if (event && event.name === "activelayout") {
+                kbRefreshTimer.restart();
             }
         }
     }
 
+    Timer {
+        id: kbRefreshTimer
+        interval: 35
+        repeat: false
+        onTriggered: root.refreshLayout()
+    }
+
     Process {
         id: kbPoller
-        running: !root.isPreview && (!module || module.moduleActive) && !root.isNiri
+        running: false
         command: [
             "bash",
             "-c",
@@ -119,7 +160,13 @@ Item {
             onStreamFinished: {
                 let txt = this.text.trim();
                 if (txt !== "" && root.kbLayout !== txt) root.kbLayout = txt;
-                if (!root.isPreview && (!module || module.moduleActive) && !kbWaiter.running) kbWaiter.running = true;
+                if (!root._stopping && root.isActive && !root.isNiri && root._refreshPending) {
+                    root._refreshPending = false;
+                    kbRefreshTimer.restart();
+                } else if (!root._stopping && root.isActive && root.isSway && !kbWaiter.running) {
+                    root._stopWaiterExpected = false;
+                    kbWaiter.running = true;
+                }
                 if (barWindow) barWindow.fastPollerLoaded = true;
             }
         }
@@ -127,14 +174,18 @@ Item {
 
     Process {
         id: kbWaiter
+        running: false
         command: [
             "bash",
             Caching.qsDir + "/features/watchers/kb_wait.sh",
-            root.isSway ? "sway" : "hyprland"
+            "sway"
         ]
         onExited: {
-            kbPoller.running = false;
-            if (!root.isPreview && (!module || module.moduleActive) && !root.isNiri) kbPoller.running = true;
+            if (root._stopping || root._stopWaiterExpected) {
+                root._stopWaiterExpected = false;
+                return;
+            }
+            if (root.isActive && root.isSway) kbRefreshTimer.restart();
         }
     }
 

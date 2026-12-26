@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/caching.sh" 2>/dev/null || true
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../../../scripts/caching.sh" 2>/dev/null || true
 
 ACTION="${1:-get}"
 

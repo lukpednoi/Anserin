@@ -10,10 +10,51 @@ local function load_if_present(path)
 end
 
 load_if_present(home .. "/.config/anserin/terminal/hyprland.lua")
+-- Anserin native C++ Infinite Desktop zoom plugin:
+-- Strictly guarded by inf-desktop-guard.lua (version + ABI match). Never loaded if Hyprland updated,
+-- ABI mismatched, or Infinite Desktop is disabled; unloaded cleanly if already running.
+local function sh_quote(s)
+    return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+local function sync_inf_zoom_plugin()
+    local state_base = os.getenv("XDG_STATE_HOME")
+    if not state_base or state_base == "" then state_base = home .. "/.local/state" end
+    local guard_path = state_base .. "/anserin/inf-desktop-guard.lua"
+    local guard = nil
+    local gf = loadfile(guard_path, "t", {})
+    if gf then
+        local ok, data = pcall(gf)
+        if ok and type(data) == "table" then guard = data end
+    end
+    local loaded = hl.plugin and hl.plugin.anserin and hl.plugin.anserin.infzoom ~= nil
+    local allowed = guard ~= nil and guard.compatible == true and guard.maintenance ~= true
+        and type(guard.plugin_path) == "string" and guard.plugin_path ~= ""
+        and _G.MoInfiniteDesktop ~= nil and _G.MoInfiniteDesktop.available == true
+    if allowed then
+        if not loaded then
+            local f = io.open(guard.plugin_path, "r")
+            if f then
+                f:close()
+                hl.exec_cmd("hyprctl plugin load " .. sh_quote(guard.plugin_path))
+            end
+        end
+    elseif loaded then
+        local unload_path = (guard and type(guard.plugin_path) == "string" and guard.plugin_path ~= "") and guard.plugin_path or ""
+        if unload_path ~= "" then
+            hl.exec_cmd("hyprctl plugin unload " .. sh_quote(unload_path))
+        else
+            hl.exec_cmd("for p in " .. sh_quote(state_base .. "/anserin/plugins") .. "/anserin_inf_zoom*.so; do [ -f \"$p\" ] && hyprctl plugin unload \"$p\"; done")
+        end
+    end
+end
+hl.on("hyprland.start", sync_inf_zoom_plugin)
+hl.on("config.reloaded", sync_inf_zoom_plugin)
 -- Anserin's shortcuts, made from your own binds: only keys you do not use are taken (src/scripts/hypr-keybinds.py).
 load_if_present(home .. "/.config/anserin/hyprland/keybinds.lua")
 -- Your own binds moved to other keys in Control -> Keybind (src/scripts/user-keybinds.py); your hyprland.lua is unchanged.
 load_if_present(home .. "/.config/anserin/hyprland/user-keybinds.lua")
+-- Monitor scale overrides chosen in Control -> Display -> General; your hyprland.lua is unchanged.
+load_if_present(home .. "/.config/anserin/hyprland/monitors.lua")
 
 -- Your close-window keys close the Claude Code panel instead while the pointer is over it (it floats over the windows,
 -- so it is closed like a program of its own). The keys come from your own hl.dsp.window.close() binds, written to
@@ -67,8 +108,18 @@ if close_keys then
                 if pointer_over_claude_panel() then
                     hl.dispatch(hl.dsp.exec_cmd("anserin ipc call claude close"))
                 else
+                    -- In inf desktop zoomMode, close ONLY the window visually under the mouse (never a stale or wrong window).
+                    local target_win = nil
+                    if hl.plugin and hl.plugin.anserin and hl.plugin.anserin.infzoom then
+                        local okz, zmode = pcall(hl.plugin.anserin.infzoom, "is_zoom_mode")
+                        if okz and zmode then
+                            local okw, hit, addr, pid = pcall(hl.plugin.anserin.infzoom, "window_under_cursor")
+                            if not (okw and hit and addr and addr ~= "") then return end
+                            target_win = { address = addr, pid = pid }
+                        end
+                    end
                     -- Remember the window, close it; its close event starts the app quit check.
-                    local win = hl.get_active_window and hl.get_active_window() or nil
+                    local win = target_win or (hl.get_active_window and hl.get_active_window() or nil)
                     if not (_G._anserinCloseAndQuit and _G._anserinCloseAndQuit(win)) then
                         hl.dispatch(hl.dsp.window.close())
                     end

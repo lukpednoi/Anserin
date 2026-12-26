@@ -15,13 +15,14 @@ Item {
     property string icon: "󰕾"
     property string mutedIcon: "󰖁"
     property string geoShape: "clover4"
+    property string tag: ""
     property real value: 0                // 0..100
     property bool muted: false
     property bool active: true
     property real wheelStep: 5
     property color accent: ThemeBackend.mauve
     property color accent2: ThemeBackend.peach
-    property color baseColor: ThemeBackend.surface0
+    property color baseColor: darkMode ? Qt.rgba(10 / 255, 14 / 255, 24 / 255, 0.24) : Qt.rgba(1, 1, 1, 0.34)
 
     signal adjusted(real value)
     signal dragStarted()
@@ -37,7 +38,7 @@ Item {
         const lum = 0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b;
         return lum > 0.52 ? "#0b0e14" : "#ffffff";
     }
-    readonly property real cornerRadius: Math.min(ThemeBackend.borderRadius, s(18))
+    readonly property real cornerRadius: Math.min(ThemeBackend.borderRadius, s(10))
     readonly property real clamped: Math.max(0, Math.min(100, value))
     readonly property real frac: clamped / 100.0
     readonly property bool isActiveState: !muted && frac > 0.005
@@ -87,10 +88,10 @@ Item {
         color: dialGlass.active ? "transparent" : dial.baseColor
         border.width: dial.isFull ? 1.4 : 1
         border.color: dial.isFull
-            ? Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, 0.58)
+            ? Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, 0.72)
             : (dial.isActiveState
-                ? Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, 0.24)
-                : (dial.darkMode ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.07)))
+                ? Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, 0.28)
+                : Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, dial.darkMode ? 0.16 : 0.20))
         clip: true
 
         GlassFill {
@@ -116,8 +117,8 @@ Item {
                 if (f <= 0.005 || width <= 4 || height <= 4) return;
                 const r = dial.cornerRadius;
                 const g = ctx.createLinearGradient(0, 0, width * (0.4 + 0.7 * f), height * (0.4 + 0.7 * f));
-                g.addColorStop(0.0, Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, 0.26 * f));
-                g.addColorStop(0.55, Qt.rgba(dial.accent2.r, dial.accent2.g, dial.accent2.b, 0.12 * f));
+                g.addColorStop(0.0, Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, 0.18 * f));
+                g.addColorStop(0.55, Qt.rgba(dial.accent2.r, dial.accent2.g, dial.accent2.b, 0.08 * f));
                 g.addColorStop(1.0, "transparent");
                 ctx.fillStyle = g;
                 ctx.beginPath();
@@ -230,16 +231,24 @@ Item {
             fromShape: "circle"
             toShape: dial.geoShape
             morph: geoMorphSp.value
-            fill: dial.isActiveState ? dial.accent : (dial.darkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.08))
-            fill2: dial.isActiveState ? dial.accent2 : "transparent"
+            fill: dial.isActiveState ? Qt.alpha(dial.accent, 0.18) : (dial.darkMode ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.06))
+            fill2: dial.isActiveState ? Qt.alpha(dial.accent2, 0.14) : "transparent"
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: dial.s(4)
+            radius: width * 0.5
+            color: "transparent"
+            border.width: 1.2
+            border.color: dial.isActiveState ? Qt.alpha(dial.accent, 0.65) : Qt.rgba(dial.accent.r, dial.accent.g, dial.accent.b, 0.18)
         }
 
         Text {
             anchors.centerIn: parent
             text: (dial.muted || dial.clamped <= 0) ? dial.mutedIcon : dial.icon
             font.family: ThemeBackend.iconFont
-            font.pixelSize: dial.s(18)
-            color: dial.isActiveState ? dial.inkAccent : ThemeBackend.subtext0
+            font.pixelSize: Math.round(dial.s(18))
+            color: dial.isActiveState ? dial.accent : ThemeBackend.subtext0
         }
 
         MouseArea {
@@ -254,15 +263,29 @@ Item {
         }
     }
 
+    // Optional Precision Orbit top-left monospace tag
+    Text {
+        visible: dial.tag !== ""
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.topMargin: dial.s(7)
+        anchors.leftMargin: dial.s(9)
+        text: dial.tag
+        font.family: "JetBrains Mono"
+        font.pixelSize: Math.round(dial.s(9))
+        color: dial.isActiveState ? Qt.alpha(dial.accent, 0.78) : ThemeBackend.subtext0
+        opacity: 0.9
+    }
+
     // Bottom clean percentage readout only
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: dial.s(10)
         text: dial.muted ? "0%" : (Math.round(dial.clamped) + "%")
-        font.family: ThemeBackend.fontFamily
-        font.pixelSize: dial.s(11)
+        font.family: "JetBrains Mono"
+        font.pixelSize: Math.round(dial.s(11))
         font.bold: true
-        color: dial.isActiveState ? dial.accent : ThemeBackend.subtext0
+        color: dial.isActiveState ? ThemeBackend.text : ThemeBackend.subtext0
     }
 
     HoverHandler { id: hovH }

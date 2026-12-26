@@ -51,6 +51,7 @@ singleton Scaler 1.0 services/theme/Scaler.qml
 singleton ThemeBackend 1.0 services/theme/ThemeBackend.qml
 singleton ThemeReveal 1.0 services/theme/ThemeReveal.qml
 singleton Wallpaper 1.0 services/theme/Wallpaper.qml
+singleton AnserinWallpapers 1.0 services/theme/AnserinWallpapers.qml
 
 singleton Caffeine 1.0 services/environment/Caffeine.qml
 singleton BlueLight 1.0 services/environment/BlueLight.qml
@@ -74,6 +75,7 @@ singleton Updates 1.0 services/system/Updates.qml
 singleton TimerState 1.0 services/system/TimerState.qml
 singleton PanelLayout 1.0 features/panel/PanelLayout.qml
 singleton Night 1.0 features/night/Night.qml
+singleton StarFieldConfig 1.0 features/panel/StarFieldConfig.qml
 PanelEditor 1.0 features/panel/PanelEditor.qml
 WorkspaceCapsule 1.0 features/panel/WorkspaceCapsule.qml
 
@@ -91,8 +93,6 @@ singleton DesktopMenuController services/controllers/DesktopMenuController.qml
 
 singleton AppTheming 1.0 services/theme/AppTheming.qml
 singleton SddmTheming 1.0 services/theme/SddmTheming.qml
-singleton WeatherAlerts 1.0 services/environment/WeatherAlerts.qml
-singleton GovAlerts 1.0 services/environment/GovAlerts.qml
 
 singleton PetState 1.0 features/pet/PetState.qml
 PetDesktop 1.0 features/pet/PetDesktop.qml

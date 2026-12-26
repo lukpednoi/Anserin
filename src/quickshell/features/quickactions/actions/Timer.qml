@@ -11,6 +11,7 @@ Item {
 
     property int requestedLayoutTemplate: 1
     property bool isActiveTab: typeof isCurrentTarget !== "undefined" ? isCurrentTarget : true
+    property bool frameless: false
     property string iconFont: "Font Awesome 6 Free Solid"
     property string safeActiveEdge: typeof activeEdge !== "undefined" ? activeEdge : "left"
 
@@ -80,6 +81,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
+            visible: !root.frameless
             color: (tileGlass1.active ? "transparent" : ThemeBackend.mantle)
             GlassFill { id: tileGlass1; anchors.fill: parent; radius: parent.radius; tintColor: ThemeBackend.surface0; tintAmount: ThemeBackend.glassTint; sharp: true; frost: ThemeBackend.glassFrost; rim: 0.9; z: -1 }
             radius: ThemeBackend.borderRadius
