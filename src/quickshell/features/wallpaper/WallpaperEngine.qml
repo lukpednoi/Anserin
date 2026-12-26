@@ -572,6 +572,7 @@ ShellRoot {
                                 if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
                                 if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
                                 if (eng === "ascii-koipond") return Qt.resolvedUrl("AsciiKoiPondWallpaper.qml");
+                                if (eng === "ascii-waterfall") return Qt.resolvedUrl("AsciiWaterfallWallpaper.qml");
                                 return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
                             }
                             onLoaded: {
@@ -637,6 +638,7 @@ ShellRoot {
                                 if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
                                 if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
                                 if (eng === "ascii-koipond") return Qt.resolvedUrl("AsciiKoiPondWallpaper.qml");
+                                if (eng === "ascii-waterfall") return Qt.resolvedUrl("AsciiWaterfallWallpaper.qml");
                                 return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
                             }
                             onLoaded: {

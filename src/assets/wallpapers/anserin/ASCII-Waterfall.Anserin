@@ -1,0 +1,22 @@
+{
+  "format": "anserin-wallpaper-v1",
+  "id": "ascii-waterfall",
+  "name": "ASCII Waterfall",
+  "engine": "ascii-waterfall",
+  "preview": "ascii-waterfall-preview.png",
+  "accent": "#f49ac1",
+  "defaults": {
+    "preset": "sakura",
+    "timeMode": "day",
+    "nightBlend": 0.0,
+    "seasonMode": "spring",
+    "cellSize": 4,
+    "flowSpeed": 1.0,
+    "mist": 1.0,
+    "contrast": 1.05,
+    "showDucks": true,
+    "duckSound": true,
+    "weather": true,
+    "nightFx": true
+  }
+}

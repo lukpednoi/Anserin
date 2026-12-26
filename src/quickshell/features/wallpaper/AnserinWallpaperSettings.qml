@@ -14,14 +14,17 @@ Item {
     readonly property bool isScorpion: targetEngine === "ascii-scorpion"
     readonly property bool isBlackHole: targetEngine === "ascii-blackhole"
     readonly property bool isKoiPond: targetEngine === "ascii-koipond"
+    readonly property bool isWaterfall: targetEngine === "ascii-waterfall"
     readonly property string targetPath: itemMeta ? itemMeta.filePath : ""
     readonly property var cfg: AnserinWallpapers.settingsFor(targetId)
     readonly property var activePresetOrder: isScorpion ? AnserinWallpapers.scorpionPresetOrder
         : (isBlackHole ? AnserinWallpapers.blackHolePresetOrder
-        : (isKoiPond ? AnserinWallpapers.koiPondPresetOrder : AnserinWallpapers.presetOrder))
+        : (isKoiPond ? AnserinWallpapers.koiPondPresetOrder
+        : (isWaterfall ? AnserinWallpapers.waterfallPresetOrder : AnserinWallpapers.presetOrder)))
     readonly property var activePresets: isScorpion ? AnserinWallpapers.scorpionPresets
         : (isBlackHole ? AnserinWallpapers.blackHolePresets
-        : (isKoiPond ? AnserinWallpapers.koiPondPresets : AnserinWallpapers.eyePresets))
+        : (isKoiPond ? AnserinWallpapers.koiPondPresets
+        : (isWaterfall ? AnserinWallpapers.waterfallPresets : AnserinWallpapers.eyePresets)))
     readonly property bool isCurrentWallpaper: {
         const paths = Wallpaper.screenWallpaperPaths || {};
         for (const k in paths) {
@@ -199,13 +202,137 @@ Item {
                         }
                     }
 
+                    // ---------- Waterfall Time & Season Modes ----------
+                    Column {
+                        visible: win.isWaterfall
+                        width: parent.width
+                        spacing: win.s(8)
+
+                        Text {
+                            text: "TIME & SEASON"
+                            font.family: ThemeBackend.fontFamily
+                            font.pixelSize: Math.round(win.s(10))
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.8
+                            color: ThemeBackend.subtext0
+                        }
+
+                        Row {
+                            width: parent.width
+                            spacing: win.s(6)
+                            Repeater {
+                                model: [
+                                    { id: "day",   label: "Day",   swatch: "#ffd36e" },
+                                    { id: "night", label: "Night", swatch: "#7ea0ff" },
+                                    { id: "auto",  label: "Auto",  swatch: "#b89cf8" }
+                                ]
+                                Rectangle {
+                                    id: tBtn
+                                    required property var modelData
+                                    readonly property bool on: String(win.cfg.timeMode || "day") === modelData.id
+                                    width: (parent.width - win.s(12)) / 3
+                                    height: win.s(30)
+                                    radius: win.s(9)
+                                    color: tBtn.on ? Qt.alpha(win.accentCol, 0.18) : (tBtnMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0)
+                                    border.width: 1
+                                    border.color: tBtn.on ? win.accentCol : ThemeBackend.surface1
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: win.s(5)
+                                        Rectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: win.s(7); height: width; radius: width / 2
+                                            color: tBtn.modelData.swatch
+                                        }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: tBtn.modelData.label
+                                            font.family: ThemeBackend.fontFamily
+                                            font.pixelSize: Math.round(win.s(11))
+                                            font.weight: tBtn.on ? Font.DemiBold : Font.Normal
+                                            color: ThemeBackend.text
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: tBtnMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            Sounds.playSfx("reusables/clickbutton/click.wav");
+                                            AnserinWallpapers.setParam(win.targetId, "timeMode", tBtn.modelData.id);
+                                            if (tBtn.modelData.id === "day") AnserinWallpapers.setParam(win.targetId, "nightBlend", 0.0);
+                                            else if (tBtn.modelData.id === "night") AnserinWallpapers.setParam(win.targetId, "nightBlend", 1.0);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row {
+                            width: parent.width
+                            spacing: win.s(6)
+                            Repeater {
+                                model: [
+                                    { id: "spring", label: "Spring", swatch: "#f69cc5" },
+                                    { id: "winter", label: "Winter", swatch: "#cfe3ff" },
+                                    { id: "auto",   label: "Auto",   swatch: "#a8d2f8" }
+                                ]
+                                Rectangle {
+                                    id: sBtn
+                                    required property var modelData
+                                    readonly property bool on: String(win.cfg.seasonMode || "spring") === modelData.id
+                                    width: (parent.width - win.s(12)) / 3
+                                    height: win.s(30)
+                                    radius: win.s(9)
+                                    color: sBtn.on ? Qt.alpha(win.accentCol, 0.18) : (sBtnMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0)
+                                    border.width: 1
+                                    border.color: sBtn.on ? win.accentCol : ThemeBackend.surface1
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: win.s(5)
+                                        Rectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: win.s(7); height: width; radius: width / 2
+                                            color: sBtn.modelData.swatch
+                                        }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: sBtn.modelData.label
+                                            font.family: ThemeBackend.fontFamily
+                                            font.pixelSize: Math.round(win.s(11))
+                                            font.weight: sBtn.on ? Font.DemiBold : Font.Normal
+                                            color: ThemeBackend.text
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: sBtnMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            Sounds.playSfx("reusables/clickbutton/click.wav");
+                                            AnserinWallpapers.setParam(win.targetId, "seasonMode", sBtn.modelData.id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // ---------- Color Presets ----------
                     Column {
                         width: parent.width
                         spacing: win.s(7)
 
                         Text {
-                            text: "COLOR PRESET"
+                            text: win.isWaterfall ? "TREE FOLIAGE COLOR" : "COLOR PRESET"
                             font.family: ThemeBackend.fontFamily
                             font.pixelSize: Math.round(win.s(10))
                             font.weight: Font.DemiBold
@@ -280,7 +407,8 @@ Item {
                         Text {
                             text: win.isScorpion ? "SCORPION & ASCII"
                                 : (win.isBlackHole ? "BLACK HOLE & SPACE"
-                                : (win.isKoiPond ? "POND & MOTION" : "GEOMETRY & ASCII"))
+                                : (win.isKoiPond ? "POND & MOTION"
+                                : (win.isWaterfall ? "WATERFALL & ASCII" : "GEOMETRY & ASCII")))
                             font.family: ThemeBackend.fontFamily
                             font.pixelSize: Math.round(win.s(10))
                             font.weight: Font.DemiBold
@@ -309,13 +437,19 @@ Item {
                                 { key: "rippleStrength", label: "Ripple Strength", min: 0.30, max: 1.80, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "clarity",        label: "Water Clarity",   min: 0.40, max: 1.45, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "glow",           label: "Luminance",       min: 0.65, max: 1.45, step: 0.05, suffix: "x",   digits: 2 }
+                            ] : (win.isWaterfall ? [
+                                { key: "nightBlend", label: "Day / Night Blend", min: 0.00, max: 1.00, step: 0.02, suffix: "",    digits: 2 },
+                                { key: "cellSize",   label: "ASCII Cell Size",   min: 3,    max: 10,   step: 1,    suffix: " px", digits: 0 },
+                                { key: "flowSpeed",  label: "Flow Speed",        min: 0.25, max: 2.00, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "mist",       label: "Mist Density",      min: 0.30, max: 1.60, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "contrast",   label: "ASCII Contrast",    min: 0.40, max: 1.60, step: 0.05, suffix: "x",   digits: 2 }
                             ] : [
                                 { key: "scale",     label: "Eye Scale",        min: 0.55, max: 1.95, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "cellSize",  label: "ASCII Cell Size",  min: 8,    max: 20,   step: 1,    suffix: " px", digits: 0 },
                                 { key: "pupilBase", label: "Pupil Size",       min: 0.14, max: 0.36, step: 0.01, suffix: "",    digits: 2 },
                                 { key: "gazeSens",  label: "Gaze Sensitivity", min: 0.40, max: 1.60, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "glow",      label: "Ambient Glow",     min: 0.00, max: 1.00, step: 0.05, suffix: "",    digits: 2 }
-                            ]))
+                            ])))
 
                             Column {
                                 id: slRow
@@ -331,6 +465,10 @@ Item {
                                     const snapped = Math.round(raw / modelData.step) * modelData.step;
                                     const clamped = Math.max(modelData.min, Math.min(modelData.max, Number(snapped.toFixed(4))));
                                     AnserinWallpapers.setParam(win.targetId, modelData.key, clamped);
+                                    if (win.isWaterfall && modelData.key === "nightBlend") {
+                                        const tm = clamped < 0.04 ? "day" : (clamped > 0.96 ? "night" : "custom");
+                                        AnserinWallpapers.setParam(win.targetId, "timeMode", tm);
+                                    }
                                 }
 
                                 Item {
@@ -405,7 +543,8 @@ Item {
                         Text {
                             text: win.isScorpion ? "COLOR & BACKDROP"
                                 : (win.isBlackHole ? "GRAVITY & COSMOS"
-                                : (win.isKoiPond ? "ATMOSPHERE" : "LIFE & MOTION"))
+                                : (win.isKoiPond ? "ATMOSPHERE"
+                                : (win.isWaterfall ? "DUCKS & ATMOSPHERE" : "LIFE & MOTION")))
                             font.family: ThemeBackend.fontFamily
                             font.pixelSize: Math.round(win.s(10))
                             font.weight: Font.DemiBold
@@ -428,11 +567,16 @@ Item {
                                 { key: "dragonfly", label: "Dragonfly",         defOn: false },
                                 { key: "lilies",    label: "Lily Pads & Lotus", defOn: true  },
                                 { key: "petals",    label: "Drifting Petals",   defOn: true  }
+                            ] : (win.isWaterfall ? [
+                                { key: "showDucks", label: "Show Ducks (Bench & Pool)", defOn: true },
+                                { key: "duckSound", label: "Duck Quack Sound",          defOn: true },
+                                { key: "weather",   label: "Petals & Snowflakes",       defOn: true },
+                                { key: "nightFx",   label: "Fireflies & Shooting Stars", defOn: true }
                             ] : [
                                 { key: "autoBlink",  label: "Auto Blink",       defOn: true },
                                 { key: "saccades",   label: "Micro-Saccades",   defOn: true },
                                 { key: "pupilReact", label: "Pupil Reactivity", defOn: true }
-                            ]))
+                            ])))
                             Rectangle {
                                 id: tgItem
                                 required property var modelData
@@ -485,7 +629,7 @@ Item {
                         spacing: win.s(8)
 
                         Rectangle {
-                            visible: !win.isBlackHole && !win.isKoiPond
+                            visible: !win.isBlackHole && !win.isKoiPond && !win.isWaterfall
                             width: (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
                             color: blinkMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
                             border.width: 1; border.color: blinkMa.containsMouse ? win.accentCol : ThemeBackend.surface1
@@ -508,7 +652,7 @@ Item {
                         }
 
                         Rectangle {
-                            width: (win.isBlackHole || win.isKoiPond) ? parent.width : (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
+                            width: (win.isBlackHole || win.isKoiPond || win.isWaterfall) ? parent.width : (parent.width - win.s(8)) / 2; height: win.s(34); radius: win.s(9)
                             color: resetMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
                             border.width: 1; border.color: resetMa.containsMouse ? win.accentCol : ThemeBackend.surface1
                             Text {
