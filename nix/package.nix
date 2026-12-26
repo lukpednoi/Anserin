@@ -153,6 +153,7 @@ stdenv.mkDerivation {
     fileset = lib.fileset.unions [
       ../bin
       ../config
+      ../docs/updates
       ../scripts/swap-shell.py
       ../src
       ../updates
@@ -219,11 +220,13 @@ stdenv.mkDerivation {
 
     mkdir -p \
       "$out/share/anserin" \
+      "$out/share/anserin/docs" \
       "$out/share/anserin/libexec/core/bin" \
       "$out/share/anserin/libexec/core/module" \
       "$out/bin"
 
     cp -a bin config scripts src updates version.txt "$out/share/anserin/"
+    cp -a docs/updates "$out/share/anserin/docs/"
     find "$out/share/anserin" -type d -name '__pycache__' -exec rm -rf {} +
 
     install -m 755 _build-core/bin/anserin-core "$out/share/anserin/libexec/core/bin/anserin-core"
@@ -238,6 +241,7 @@ stdenv.mkDerivation {
     test -f "$out/share/anserin/src/quickshell/native/video/libanserinvideo.so"
     test -x "$out/share/anserin/src/quickshell/native/audio/anserin-audio"
     test -r "$out/share/anserin/src/version.txt"
+    test -d "$out/share/anserin/docs/updates"
 
     ln -s ../share/anserin/bin/anserin "$out/bin/anserin"
     ln -s ../share/anserin/bin/anserind "$out/bin/anserind"

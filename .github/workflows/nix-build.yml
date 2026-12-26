@@ -9,6 +9,7 @@ on:
       - "nix/**"
       - "bin/**"
       - "config/**"
+      - "docs/updates/**"
       - "scripts/swap-shell.py"
       - "src/quickshell/native/**"
       - "src/scripts/caching.sh"
@@ -52,6 +53,7 @@ jobs:
           test -f ./result/share/anserin/libexec/core/module/libanserincore.so
           test -f ./result/share/anserin/src/quickshell/native/video/libanserinvideo.so
           test -x ./result/share/anserin/src/quickshell/native/audio/anserin-audio
+          test -d ./result/share/anserin/docs/updates
 
       - name: Build SDDM themes package
         run: nix build .#sddm-themes --out-link result-sddm --print-build-logs

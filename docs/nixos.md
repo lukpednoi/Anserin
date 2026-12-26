@@ -141,3 +141,11 @@ On NixOS, `anserin -up` is disabled because the package lives in `/nix/store`. U
 nix flake update anserin
 sudo nixos-rebuild switch --flake .
 ```
+
+---
+
+## 6. Non-NixOS distros (Arch / EndeavourOS with Nix)
+
+The flake officially targets **NixOS**, where `/run/opengl-driver` exposes Mesa / OpenGL libraries to Nix-built Qt 6 and Quickshell automatically.
+
+If you run `nix run github:lukpednoi/Anserin -- -start` on a non-NixOS distribution (such as Arch Linux or EndeavourOS), Quickshell may fail on startup with `FATAL: Failed to initialize graphics backend for OpenGL.` because binaries built against Nix's glibc cannot load host Mesa drivers directly. Wrap the launch with [`nixGL`](https://github.com/nix-community/nixGL) if you specifically want to test the Nix package on a non-NixOS host, or use the native Arch installer instead.

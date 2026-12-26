@@ -75,6 +75,7 @@ if [ -d "$QS_DIR" ]; then
 fi
 
 qs_ensure_cache "focustime"
+qs_ensure_cache "quickactions"
 
 ver="$(cat "$ANSERIN_DIR/version.txt")" || return 1
 if [[ "$(cat "$QS_STATE_DIR/version" 2>/dev/null)" != "ANSERIN_VERSION=\"$ver\"" ]]; then
