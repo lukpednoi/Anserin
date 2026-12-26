@@ -9,8 +9,6 @@
   <img src="https://img.shields.io/badge/license-AGPL--3.0-f59f00" alt="license AGPL-3.0" />
 </p>
 
-<p align="center"><a href="#preview">Preview</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#wallpapers">Wallpapers</a> · <a href="#my-team">Team</a> · <a href="#team-workflow">Workflow</a></p>
-
 ---
 
 <table><tr><td><img src="docs/readme/duck-1.png" width="72" alt="Call Duck guide" /></td><td>Quack! I'm the Call Duck living on your desktop. Scroll down and I'll show you around Anserin.</td></tr></table>
