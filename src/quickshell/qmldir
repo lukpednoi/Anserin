@@ -93,8 +93,6 @@ singleton DesktopMenuController services/controllers/DesktopMenuController.qml
 
 singleton AppTheming 1.0 services/theme/AppTheming.qml
 singleton SddmTheming 1.0 services/theme/SddmTheming.qml
-singleton WeatherAlerts 1.0 services/environment/WeatherAlerts.qml
-singleton GovAlerts 1.0 services/environment/GovAlerts.qml
 
 singleton PetState 1.0 features/pet/PetState.qml
 PetDesktop 1.0 features/pet/PetDesktop.qml

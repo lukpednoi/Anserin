@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 96 96">
-  <!-- OpenCode emblem, drawn like the brand's own small-size icon (opencode.ai favicon): the ink tile,
-       the white frame and the softer block, so the mark still reads on the duck's chest at ~17 px. -->
-  <rect x="0" y="0" width="96" height="96" rx="16" fill="#131010"/>
-  <path d="M36 30H60V66H36V30ZM72 78H24V18H72V78Z" fill="#ffffff" fill-rule="evenodd"/>
-  <path d="M36 42H60V66H36V42Z" fill="#5a5858"/>
-</svg>

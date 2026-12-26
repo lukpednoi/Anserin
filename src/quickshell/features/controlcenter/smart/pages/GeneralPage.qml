@@ -6,7 +6,7 @@ import "../../../../"
 import "../../../guide/shared"
 import "../../../../ui"
 
-// 2. GENERAL — Profile Account, Sound Effects (with Preview Pad), Weather, Weather Alerts, More
+// 2. GENERAL — Profile Account, Sound Effects (with Preview Pad), Weather, More
 Column {
     id: page
     property var app: null
@@ -62,27 +62,6 @@ Column {
         if (!u || u === g("weatherUnit")) return;
         saveGeneral({ weatherUnit: u });
         if (typeof Weather !== "undefined") Weather.unit = u;
-    }
-
-    WeatherAlertsLogic { id: weatherAlerts }
-    property bool weatherAlertsOn: weatherAlerts.alertsOn
-    onWeatherAlertsOnChanged: if (weatherAlertsOn !== weatherAlerts.alertsOn) weatherAlerts.set("enabled", weatherAlertsOn)
-    property bool wDaily: weatherAlerts.settings.dailyForecast === true
-    onWDailyChanged: if (wDaily !== (weatherAlerts.settings.dailyForecast === true)) weatherAlerts.set("dailyForecast", wDaily)
-    property bool wGov: weatherAlerts.settings.governmentWarnings === true
-    onWGovChanged: if (wGov !== (weatherAlerts.settings.governmentWarnings === true)) weatherAlerts.set("governmentWarnings", wGov)
-    property bool wQuiet: weatherAlerts.settings.quietHours === true
-    onWQuietChanged: if (wQuiet !== (weatherAlerts.settings.quietHours === true)) weatherAlerts.set("quietHours", wQuiet)
-    property real quietStartFrac: Math.max(0, Math.min(1, Number(weatherAlerts.settings.quietStart || 0) / 23))
-    onQuietStartFracChanged: quietSave.restart()
-    Timer { id: quietSave; interval: 400
-            onTriggered: { const h = Math.floor(page.quietStartFrac * 23);
-                           if (h !== Number(weatherAlerts.settings.quietStart)) weatherAlerts.setQuiet(h, weatherAlerts.settings.quietEnd); } }
-    readonly property var alertKindTitles: weatherAlerts.kinds.map(k => k.title)
-    property var alertTypes: weatherAlerts.kinds.filter(k => weatherAlerts.pickedKinds.indexOf(k.key) >= 0).map(k => k.title)
-    onAlertTypesChanged: {
-        const keys = weatherAlerts.kinds.filter(k => alertTypes.indexOf(k.title) >= 0).map(k => k.key);
-        if (keys.slice().sort().join() !== weatherAlerts.pickedKinds.slice().sort().join()) weatherAlerts.setKinds(keys);
     }
 
     ScreenshotDirLogic { id: shotDirs }
@@ -196,25 +175,6 @@ Column {
         }
         SStepper { app: page.app; width: parent.width; icon: "󰔛"; title: "Weather Polling Interval"; value: page.weatherPoll; from: 1; to: 1440; step: 5; suffix: " min"; onChanged: (v) => { page.weatherPoll = v; page.app.sfx.playStepper(); } }
         SChoice { app: page.app; width: parent.width; icon: "󰔏"; title: "Weather Unit"; options: ["Celsius (°C)", "Fahrenheit (°F)", "Kelvin (K)"]; currentIndex: page.weatherUnitIdx; onPicked: (i) => { page.weatherUnitIdx = i; page.app.sfx.playSwitch(); } }
-    }
-
-    // ---- Weather alerts ----
-    SCard {
-        app: page.app
-        title: "Weather alerts"; icon: "󰀦"
-        TileGrid {
-            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰀦"; title: "Weather alerts"; geoShape: "softburst"; checked: page.weatherAlertsOn; onToggled: (v) => { page.weatherAlertsOn = v; page.app.sfx.playToggle(v); } }
-            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰖕"; title: "Twice-daily forecast"; geoShape: "flower5"; available: page.weatherAlertsOn; checked: page.wDaily; onToggled: (v) => { page.wDaily = v; page.app.sfx.playToggle(v); } }
-            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰒡"; title: "Gov warnings"; geoShape: "shield"; available: page.weatherAlertsOn; checked: page.wGov; onToggled: (v) => { page.wGov = v; page.app.sfx.playToggle(v); } }
-            SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰂛"; title: "Quiet hours"; geoShape: "arch"; available: page.weatherAlertsOn; checked: page.wQuiet; onToggled: (v) => { page.wQuiet = v; page.app.sfx.playToggle(v); } }
-        }
-        SSlider { app: page.app; visible: page.weatherAlertsOn && page.wQuiet; icon: "󰔛"; title: "Quiet period start"; value: page.quietStartFrac; valueText: String(Math.floor(page.quietStartFrac * 23)).padStart(2, "0") + ":00"; onMoved: (v) => page.quietStartFrac = v }
-        SChoice {
-            app: page.app
-            width: parent.width; icon: "󰖕"; title: "Alert types"; multi: true; enabled: page.weatherAlertsOn; opacity: enabled ? 1.0 : 0.45
-            options: page.alertKindTitles; selectedList: page.alertTypes
-            onMultiToggled: (lab) => { const c = page.alertTypes.slice(); const i = c.indexOf(lab); if (i >= 0) c.splice(i, 1); else c.push(lab); page.alertTypes = c; page.app.sfx.playClick(); }
-        }
     }
 
     // ---- More ----

@@ -18,6 +18,7 @@ SCard {
 
     readonly property bool isNight: app ? app.night : false
     readonly property bool isDark: app ? app.darkMode : true
+    readonly property bool avatarHovered: avHov.hovered || chipHov.hovered
     readonly property color cTile: app ? app.cTile : ThemeBackend.surface0
     readonly property color cTileHov: app ? app.cTileHov : ThemeBackend.surface1
     readonly property color cAccent: app ? app.cAccent : ThemeBackend.mauve
@@ -35,42 +36,55 @@ SCard {
     Rectangle {
         id: inner
         width: parent.width
-        implicitHeight: contentCol.implicitHeight + (card.isNight ? 18 : 34)
+        implicitHeight: contentCol.implicitHeight + (card.isNight ? 20 : 38)
         height: implicitHeight
         radius: 14
         color: card.isNight ? "transparent" : card.cTile
         border.width: card.isNight ? 0 : 1
         border.color: card.isNight
             ? "transparent"
-            : Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, 0.22)
+            : Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, card.avatarHovered ? 0.36 : 0.22)
+        Behavior on border.color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
         clip: true
 
-        // Subtle ambient glow behind centered avatar (pure GPU layered gradient rings, zero Canvas)
+        // Two-tone ambient glow layers behind centered avatar (brighten softly on avatar hover, pure GPU)
         Rectangle {
             visible: !card.isNight
             anchors.horizontalCenter: parent.horizontalCenter
-            y: -36
-            width: 240
-            height: 150
-            radius: 75
-            color: Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, card.isDark ? 0.14 : 0.10)
+            y: -34
+            width: 248
+            height: 156
+            radius: 78
+            scale: card.avatarHovered ? 1.04 : 1.0
+            color: Qt.rgba(
+                card.cAccent.r, card.cAccent.g, card.cAccent.b,
+                (card.isDark ? 0.14 : 0.10) + (card.avatarHovered ? (card.isDark ? 0.12 : 0.09) : 0.0)
+            )
+            Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         }
         Rectangle {
             visible: !card.isNight
             anchors.horizontalCenter: parent.horizontalCenter
-            y: -12
-            width: 148
-            height: 112
-            radius: 56
-            color: Qt.rgba(card.cAccent2.r, card.cAccent2.g, card.cAccent2.b, card.isDark ? 0.10 : 0.08)
+            y: -10
+            width: 154
+            height: 116
+            radius: 58
+            scale: card.avatarHovered ? 1.05 : 1.0
+            color: Qt.rgba(
+                card.cAccent2.r, card.cAccent2.g, card.cAccent2.b,
+                (card.isDark ? 0.10 : 0.08) + (card.avatarHovered ? (card.isDark ? 0.11 : 0.08) : 0.0)
+            )
+            Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         }
 
         Column {
             id: contentCol
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            anchors.topMargin: card.isNight ? 10 : 18
-            spacing: 11
+            anchors.topMargin: card.isNight ? 10 : 20
+            spacing: 10
 
             // Centered 78×78 circular avatar + floating edit chip
             Item {
@@ -81,7 +95,7 @@ SCard {
 
                 SpringVal {
                     id: avScale
-                    target: avMa.pressed ? 0.94 : (avHov.hovered ? 1.04 : 1.0)
+                    target: avMa.pressed ? 0.94 : (card.avatarHovered ? 1.04 : 1.0)
                     stiffness: 480
                     damping: 0.45
                     eps: 0.001
@@ -92,7 +106,8 @@ SCard {
                 Rectangle {
                     anchors.fill: parent
                     radius: 39
-                    color: Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, 0.16)
+                    color: Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, card.avatarHovered ? 0.26 : 0.16)
+                    Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
                     border.width: 2
                     border.color: card.cAccent
                 }
@@ -144,7 +159,7 @@ SCard {
                     anchors.margins: 2
                     radius: 37
                     color: Qt.rgba(0.04, 0.05, 0.09, 0.56)
-                    opacity: avHov.hovered ? 1.0 : 0.0
+                    opacity: card.avatarHovered ? 1.0 : 0.0
                     Behavior on opacity { NumberAnimation { duration: 150 } }
 
                     Text {
@@ -192,6 +207,7 @@ SCard {
                         color: card.cOnAccent
                     }
 
+                    HoverHandler { id: chipHov }
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
@@ -204,10 +220,10 @@ SCard {
                 }
             }
 
-            // Centered username & subtitle
+            // Centered username & compact subtitle
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 3
+                spacing: 2
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -220,152 +236,79 @@ SCard {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: card.userName + "@" + card.hostName + " · Local Account"
+                    text: "Local user"
                     font.family: card.uiFont
                     font.pixelSize: card.isNight ? 12 : 11
                     color: card.cSub
                 }
             }
 
-            // Action pills (Default / Light / Glass)
-            Row {
-                visible: !card.isNight
+            // Optional Reset pill (shown only when a custom avatar is set; avatar itself opens picker)
+            Item {
+                visible: !card.isNight && card.hasCustomAvatar
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 8
+                width: resetRow.implicitWidth + 24
+                height: 28
 
-                Item {
-                    id: pickBtn
-                    width: pickRow.implicitWidth + 26
-                    height: 30
+                SpringVal {
+                    id: rstSc
+                    target: rstMa.pressed ? 0.94 : (rstHov.hovered ? 1.03 : 1.0)
+                    stiffness: 520; damping: 0.45; eps: 0.001
+                }
+                scale: rstSc.value
 
-                    SpringVal {
-                        id: pickSc
-                        target: pickMa.pressed ? 0.94 : (pickHov.hovered ? 1.03 : 1.0)
-                        stiffness: 520; damping: 0.45; eps: 0.001
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 14
+                    color: rstHov.hovered
+                        ? Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, 0.14)
+                        : (card.isDark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05))
+                    border.width: 1
+                    border.color: card.isDark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.09)
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                }
+                Row {
+                    id: resetRow
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰑓"
+                        font.family: card.iconFont
+                        font.pixelSize: 12
+                        color: rstHov.hovered ? card.cText : card.cSub
                     }
-                    scale: pickSc.value
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 15
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: card.cAccent }
-                            GradientStop { position: 1.0; color: card.cAccent2 }
-                        }
-                    }
-                    Row {
-                        id: pickRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "󰄀"
-                            font.family: card.iconFont
-                            font.pixelSize: 12
-                            color: card.cOnAccent
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Change photo"
-                            font.family: card.uiFont
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            color: card.cOnAccent
-                        }
-                    }
-                    HoverHandler { id: pickHov }
-                    MouseArea {
-                        id: pickMa
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            pickSc.kick(0.88);
-                            if (card.app) card.app.sfx.playClick();
-                            card.pickRequested();
-                        }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Reset"
+                        font.family: card.uiFont
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        color: rstHov.hovered ? card.cText : card.cSub
                     }
                 }
-
-                Item {
-                    visible: card.hasCustomAvatar
-                    width: resetRow.implicitWidth + 22
-                    height: 30
-
-                    SpringVal {
-                        id: rstSc
-                        target: rstMa.pressed ? 0.94 : (rstHov.hovered ? 1.03 : 1.0)
-                        stiffness: 520; damping: 0.45; eps: 0.001
-                    }
-                    scale: rstSc.value
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 15
-                        color: rstHov.hovered
-                            ? Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, 0.14)
-                            : (card.isDark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05))
-                        border.width: 1
-                        border.color: card.isDark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.09)
-                        Behavior on color { ColorAnimation { duration: 140 } }
-                    }
-                    Row {
-                        id: resetRow
-                        anchors.centerIn: parent
-                        spacing: 5
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "󰑓"
-                            font.family: card.iconFont
-                            font.pixelSize: 12
-                            color: rstHov.hovered ? card.cText : card.cSub
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Reset"
-                            font.family: card.uiFont
-                            font.pixelSize: 11
-                            font.weight: Font.Medium
-                            color: rstHov.hovered ? card.cText : card.cSub
-                        }
-                    }
-                    HoverHandler { id: rstHov }
-                    MouseArea {
-                        id: rstMa
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            rstSc.kick(0.88);
-                            if (card.app) card.app.sfx.playClick();
-                            card.resetRequested();
-                        }
+                HoverHandler { id: rstHov }
+                MouseArea {
+                    id: rstMa
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        rstSc.kick(0.88);
+                        if (card.app) card.app.sfx.playClick();
+                        card.resetRequested();
                     }
                 }
             }
 
-            // Action pills (Night mode)
-            Row {
-                visible: card.isNight
+            // Optional Reset button (Night mode)
+            NightLooks.NightButton {
+                visible: card.isNight && card.hasCustomAvatar
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 8
-
-                NightLooks.NightButton {
-                    icon: "󰄀"
-                    text: "Change photo"
-                    solid: true
-                    onClicked: {
-                        if (card.app) card.app.sfx.playClick();
-                        card.pickRequested();
-                    }
-                }
-                NightLooks.NightButton {
-                    visible: card.hasCustomAvatar
-                    icon: "󰑓"
-                    text: "Reset"
-                    onClicked: {
-                        if (card.app) card.app.sfx.playClick();
-                        card.resetRequested();
-                    }
+                icon: "󰑓"
+                text: "Reset"
+                onClicked: {
+                    if (card.app) card.app.sfx.playClick();
+                    card.resetRequested();
                 }
             }
         }

@@ -45,7 +45,32 @@ ShellRoot {
                 property bool isVideoB: false
                 property bool isAnserinB: false
                 property bool playbackPaused: false
-                readonly property bool anserinPaused: barWindow.playbackPaused || Config.sessionLocked || ScreenEdges.fullscreen(barWindow.screen)
+                property int _fsRev: 0
+                readonly property bool anserinPaused: {
+                    void barWindow._fsRev;
+                    if (barWindow.playbackPaused || Config.sessionLocked) return true;
+                    if (ScreenEdges.fullscreen(barWindow.screen)) return true;
+                    if (barWindow.screen) {
+                        for (const ws of Hyprland.workspaces.values) {
+                            if (ws && ws.active && ws.monitor && ws.monitor.name === barWindow.screen.name && ws.hasFullscreen) {
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
+                }
+                Connections {
+                    target: Hyprland
+                    function onRawEvent(ev) {
+                        if (!ev) return;
+                        const n = ev.name;
+                        if (n === "fullscreen" || n === "workspace" || n === "workspacev2"
+                                || n === "focusedmon" || n === "closewindow"
+                                || n === "movewindow" || n === "movewindowv2") {
+                            barWindow._fsRev++;
+                        }
+                    }
+                }
                 readonly property var videoSinkA: videoLoaderA.item ? videoLoaderA.item.videoSink : null
                 readonly property var videoSinkB: videoLoaderB.item ? videoLoaderB.item.videoSink : null
 
