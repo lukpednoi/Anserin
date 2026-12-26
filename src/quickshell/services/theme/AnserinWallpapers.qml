@@ -193,8 +193,83 @@ Scope {
         }
     })
 
+    readonly property var koiPondDefaults: ({
+        preset: "jade",
+        fishCount: 6,
+        cellSize: 7,
+        swimSpeed: 1.0,
+        rippleStrength: 1.0,
+        clarity: 1.0,
+        glow: 1.08,
+        rain: false,
+        dragonfly: false,
+        lilies: true,
+        petals: true
+    })
+
+    readonly property var koiPondPresetOrder: ["jade", "midnight", "sakura", "autumn", "cyber"]
+    readonly property var koiPondPresets: ({
+        jade: {
+            name: "Jade Pond", swatch: "#3ec995",
+            deepCol:    Qt.vector4d(0.012, 0.048, 0.058, 1),
+            shallowCol: Qt.vector4d(0.055, 0.175, 0.180, 1),
+            pebbleCol:  Qt.vector4d(0.105, 0.250, 0.255, 1),
+            stoneCol:   Qt.vector4d(0.240, 0.270, 0.260, 1),
+            lilyDark:   Qt.vector4d(0.060, 0.285, 0.110, 1),
+            lilyBright: Qt.vector4d(0.270, 0.660, 0.215, 1),
+            lotusCol:   Qt.vector4d(0.985, 0.440, 0.665, 1),
+            rippleCol:  Qt.vector4d(0.780, 0.960, 0.975, 1)
+        },
+        midnight: {
+            name: "Midnight Ink", swatch: "#5e82d8",
+            deepCol:    Qt.vector4d(0.010, 0.020, 0.048, 1),
+            shallowCol: Qt.vector4d(0.050, 0.095, 0.185, 1),
+            pebbleCol:  Qt.vector4d(0.100, 0.155, 0.255, 1),
+            stoneCol:   Qt.vector4d(0.210, 0.235, 0.295, 1),
+            lilyDark:   Qt.vector4d(0.045, 0.155, 0.175, 1),
+            lilyBright: Qt.vector4d(0.165, 0.365, 0.375, 1),
+            lotusCol:   Qt.vector4d(0.940, 0.770, 0.985, 1),
+            rippleCol:  Qt.vector4d(0.800, 0.910, 1.000, 1)
+        },
+        sakura: {
+            name: "Sakura Spring", swatch: "#f48cb4",
+            deepCol:    Qt.vector4d(0.018, 0.068, 0.085, 1),
+            shallowCol: Qt.vector4d(0.080, 0.245, 0.250, 1),
+            pebbleCol:  Qt.vector4d(0.145, 0.295, 0.305, 1),
+            stoneCol:   Qt.vector4d(0.280, 0.290, 0.295, 1),
+            lilyDark:   Qt.vector4d(0.075, 0.320, 0.150, 1),
+            lilyBright: Qt.vector4d(0.310, 0.690, 0.285, 1),
+            lotusCol:   Qt.vector4d(1.000, 0.540, 0.750, 1),
+            rippleCol:  Qt.vector4d(0.880, 0.975, 0.990, 1)
+        },
+        autumn: {
+            name: "Autumn Maple", swatch: "#e07a3f",
+            deepCol:    Qt.vector4d(0.022, 0.044, 0.042, 1),
+            shallowCol: Qt.vector4d(0.115, 0.155, 0.115, 1),
+            pebbleCol:  Qt.vector4d(0.205, 0.200, 0.145, 1),
+            stoneCol:   Qt.vector4d(0.295, 0.255, 0.215, 1),
+            lilyDark:   Qt.vector4d(0.145, 0.220, 0.085, 1),
+            lilyBright: Qt.vector4d(0.405, 0.390, 0.145, 1),
+            lotusCol:   Qt.vector4d(0.990, 0.560, 0.430, 1),
+            rippleCol:  Qt.vector4d(0.960, 0.925, 0.820, 1)
+        },
+        cyber: {
+            name: "Neon Koi", swatch: "#2ce6f5",
+            deepCol:    Qt.vector4d(0.008, 0.026, 0.052, 1),
+            shallowCol: Qt.vector4d(0.032, 0.130, 0.195, 1),
+            pebbleCol:  Qt.vector4d(0.065, 0.215, 0.285, 1),
+            stoneCol:   Qt.vector4d(0.155, 0.220, 0.275, 1),
+            lilyDark:   Qt.vector4d(0.025, 0.200, 0.210, 1),
+            lilyBright: Qt.vector4d(0.105, 0.540, 0.460, 1),
+            lotusCol:   Qt.vector4d(1.000, 0.340, 0.780, 1),
+            rippleCol:  Qt.vector4d(0.520, 0.985, 1.000, 1)
+        }
+    })
+
     // Built-in fallback entries so the UI renders immediately without waiting for scan I/O
     function defaultBuiltInItems() {
+        const koiFp = builtInDir + "/ASCII-KoiPond.Anserin";
+        const koiPp = builtInDir + "/ascii-koipond-preview.png";
         const bhFp = builtInDir + "/ASCII-BlackHole.Anserin";
         const bhPp = builtInDir + "/ascii-blackhole-preview.png";
         const eyeFp = builtInDir + "/ASCII-Eye.Anserin";
@@ -202,6 +277,17 @@ Scope {
         const scorpFp = builtInDir + "/ASCII-Scorpion.Anserin";
         const scorpPp = builtInDir + "/ascii-scorpion-preview.png";
         return [{
+            id: "ascii-koipond",
+            name: "ASCII Koi Pond",
+            engine: "ascii-koipond",
+            fileName: "ASCII-KoiPond.Anserin",
+            filePath: koiFp,
+            previewPath: koiPp,
+            previewUrl: "file://" + koiPp,
+            accent: "#6ce5b8",
+            defaults: koiPondDefaults,
+            builtIn: true
+        }, {
             id: "ascii-blackhole",
             name: "ASCII Black Hole",
             engine: "ascii-blackhole",
@@ -319,7 +405,8 @@ Scope {
     function _defaultsForItem(it) {
         const eng = it && it.engine ? String(it.engine) : "ascii-eye";
         const engineDefs = eng === "ascii-scorpion" ? scorpionDefaults
-            : (eng === "ascii-blackhole" ? blackHoleDefaults : eyeDefaults);
+            : (eng === "ascii-blackhole" ? blackHoleDefaults
+            : (eng === "ascii-koipond" ? koiPondDefaults : eyeDefaults));
         return Object.assign({}, engineDefs, it && it.defaults ? it.defaults : {});
     }
 

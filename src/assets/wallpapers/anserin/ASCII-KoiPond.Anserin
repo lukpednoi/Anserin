@@ -1,0 +1,21 @@
+{
+  "format": "anserin-wallpaper-v1",
+  "id": "ascii-koipond",
+  "name": "ASCII Koi Pond",
+  "engine": "ascii-koipond",
+  "preview": "ascii-koipond-preview.png",
+  "accent": "#6ce5b8",
+  "defaults": {
+    "preset": "jade",
+    "fishCount": 6,
+    "cellSize": 7,
+    "swimSpeed": 1.0,
+    "rippleStrength": 1.0,
+    "clarity": 1.0,
+    "glow": 1.08,
+    "rain": false,
+    "dragonfly": false,
+    "lilies": true,
+    "petals": true
+  }
+}
