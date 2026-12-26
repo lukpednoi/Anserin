@@ -12,19 +12,22 @@ Item {
     readonly property string targetId: itemMeta ? itemMeta.id : "ascii-eye"
     readonly property string targetEngine: itemMeta && itemMeta.engine ? String(itemMeta.engine) : "ascii-eye"
     readonly property bool isScorpion: targetEngine === "ascii-scorpion"
+    readonly property bool isSpider: targetEngine === "ascii-spider"
     readonly property bool isBlackHole: targetEngine === "ascii-blackhole"
     readonly property bool isKoiPond: targetEngine === "ascii-koipond"
     readonly property bool isWaterfall: targetEngine === "ascii-waterfall"
     readonly property string targetPath: itemMeta ? itemMeta.filePath : ""
     readonly property var cfg: AnserinWallpapers.settingsFor(targetId)
     readonly property var activePresetOrder: isScorpion ? AnserinWallpapers.scorpionPresetOrder
+        : (isSpider ? AnserinWallpapers.spiderPresetOrder
         : (isBlackHole ? AnserinWallpapers.blackHolePresetOrder
         : (isKoiPond ? AnserinWallpapers.koiPondPresetOrder
-        : (isWaterfall ? AnserinWallpapers.waterfallPresetOrder : AnserinWallpapers.presetOrder)))
+        : (isWaterfall ? AnserinWallpapers.waterfallPresetOrder : AnserinWallpapers.presetOrder))))
     readonly property var activePresets: isScorpion ? AnserinWallpapers.scorpionPresets
+        : (isSpider ? AnserinWallpapers.spiderPresets
         : (isBlackHole ? AnserinWallpapers.blackHolePresets
         : (isKoiPond ? AnserinWallpapers.koiPondPresets
-        : (isWaterfall ? AnserinWallpapers.waterfallPresets : AnserinWallpapers.eyePresets)))
+        : (isWaterfall ? AnserinWallpapers.waterfallPresets : AnserinWallpapers.eyePresets))))
     readonly property bool isCurrentWallpaper: {
         const paths = Wallpaper.screenWallpaperPaths || {};
         for (const k in paths) {
@@ -352,7 +355,7 @@ Item {
                                     id: chip
                                     required property string modelData
                                     readonly property var meta: win.activePresets[modelData]
-                                    readonly property bool on: (!win.isScorpion || !win.cfg.colorCycle) && win.cfg.preset === modelData
+                                    readonly property bool on: ((!win.isScorpion && !win.isSpider) || !win.cfg.colorCycle) && win.cfg.preset === modelData
                                     width: (parent.width - win.s(6)) / 2
                                     height: win.s(32)
                                     radius: win.s(9)
@@ -388,7 +391,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             Sounds.playSfx("reusables/clickbutton/click.wav");
-                                            if (win.isScorpion && win.cfg.colorCycle) {
+                                            if ((win.isScorpion || win.isSpider) && win.cfg.colorCycle) {
                                                 AnserinWallpapers.setParam(win.targetId, "colorCycle", false);
                                             }
                                             AnserinWallpapers.setParam(win.targetId, "preset", chip.modelData);
@@ -406,9 +409,10 @@ Item {
 
                         Text {
                             text: win.isScorpion ? "SCORPION & ASCII"
+                                : (win.isSpider ? "SPIDER & STATIC WEB"
                                 : (win.isBlackHole ? "BLACK HOLE & SPACE"
                                 : (win.isKoiPond ? "POND & MOTION"
-                                : (win.isWaterfall ? "WATERFALL & ASCII" : "GEOMETRY & ASCII")))
+                                : (win.isWaterfall ? "WATERFALL & ASCII" : "GEOMETRY & ASCII"))))
                             font.family: ThemeBackend.fontFamily
                             font.pixelSize: Math.round(win.s(10))
                             font.weight: Font.DemiBold
@@ -423,6 +427,15 @@ Item {
                                 { key: "crawlSpeed", label: "Crawl Speed",     min: 0.40, max: 1.80, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "codeBright", label: "Code Brightness", min: 0.15, max: 1.30, step: 0.05, suffix: "",    digits: 2 },
                                 { key: "glow",       label: "Neon Glow",       min: 0.00, max: 1.20, step: 0.05, suffix: "",    digits: 2 }
+                            ] : (win.isSpider ? [
+                                { key: "spiderCount", label: "Spider Count",    min: 1,    max: 3,    step: 1,    suffix: "",    digits: 0 },
+                                { key: "scale",       label: "Spider Scale",    min: 0.65, max: 1.55, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "webSpokes",   label: "Web Spokes",      min: 12,   max: 20,   step: 2,    suffix: "",    digits: 0 },
+                                { key: "webOpacity",  label: "Web Opacity",     min: 0.15, max: 0.90, step: 0.03, suffix: "",    digits: 2 },
+                                { key: "cellSize",    label: "ASCII Cell Size", min: 6,    max: 12,   step: 1,    suffix: " px", digits: 0 },
+                                { key: "crawlSpeed",  label: "Crawl Speed",     min: 0.40, max: 1.80, step: 0.05, suffix: "x",   digits: 2 },
+                                { key: "codeBright",  label: "Code Brightness", min: 0.15, max: 1.30, step: 0.05, suffix: "",    digits: 2 },
+                                { key: "glow",        label: "Spider Aura",     min: 0.00, max: 1.00, step: 0.05, suffix: "",    digits: 2 }
                             ] : (win.isBlackHole ? [
                                 { key: "scale",     label: "Black Hole Scale", min: 0.60, max: 1.65, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "cellSize",  label: "ASCII Cell Size",  min: 6,    max: 16,   step: 1,    suffix: " px", digits: 0 },
@@ -449,7 +462,7 @@ Item {
                                 { key: "pupilBase", label: "Pupil Size",       min: 0.14, max: 0.36, step: 0.01, suffix: "",    digits: 2 },
                                 { key: "gazeSens",  label: "Gaze Sensitivity", min: 0.40, max: 1.60, step: 0.05, suffix: "x",   digits: 2 },
                                 { key: "glow",      label: "Ambient Glow",     min: 0.00, max: 1.00, step: 0.05, suffix: "",    digits: 2 }
-                            ])))
+                            ]))))
 
                             Column {
                                 id: slRow
@@ -541,7 +554,7 @@ Item {
                         spacing: win.s(6)
 
                         Text {
-                            text: win.isScorpion ? "COLOR & BACKDROP"
+                            text: (win.isScorpion || win.isSpider) ? "COLOR & BACKDROP"
                                 : (win.isBlackHole ? "GRAVITY & COSMOS"
                                 : (win.isKoiPond ? "ATMOSPHERE"
                                 : (win.isWaterfall ? "DUCKS & ATMOSPHERE" : "LIFE & MOTION")))
@@ -558,6 +571,11 @@ Item {
                                 { key: "codeBg",        label: "Code Backdrop",    defOn: true  },
                                 { key: "codeScroll",    label: "Slow Scroll Code", defOn: true  },
                                 { key: "codeSpotlight", label: "Footpress & Glow", defOn: true  }
+                            ] : (win.isSpider ? [
+                                { key: "colorCycle",    label: "Auto Color Cycle",    defOn: false },
+                                { key: "codeBg",        label: "Code Backdrop",       defOn: true  },
+                                { key: "codeScroll",    label: "Slow Scroll Code",    defOn: true  },
+                                { key: "codeSpotlight", label: "Footstep Code Press", defOn: true  }
                             ] : (win.isBlackHole ? [
                                 { key: "mouseDent", label: "Mouse Gravity Well",    defOn: true },
                                 { key: "lensing",   label: "Gravitational Lensing", defOn: true },
@@ -576,7 +594,7 @@ Item {
                                 { key: "autoBlink",  label: "Auto Blink",       defOn: true },
                                 { key: "saccades",   label: "Micro-Saccades",   defOn: true },
                                 { key: "pupilReact", label: "Pupil Reactivity", defOn: true }
-                            ])))
+                            ]))))
                             Rectangle {
                                 id: tgItem
                                 required property var modelData
@@ -635,7 +653,7 @@ Item {
                             border.width: 1; border.color: blinkMa.containsMouse ? win.accentCol : ThemeBackend.surface1
                             Text {
                                 anchors.centerIn: parent
-                                text: win.isScorpion ? "Dissolve All" : "Blink Now"
+                                text: win.isScorpion ? "Dissolve All" : (win.isSpider ? "Clear Cocoons" : "Blink Now")
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: Math.round(win.s(12))
                                 color: ThemeBackend.text
@@ -646,6 +664,7 @@ Item {
                                 onClicked: {
                                     Sounds.playSfx("reusables/clickbutton/click.wav");
                                     if (win.isScorpion) AnserinWallpapers.triggerClearCracks();
+                                    else if (win.isSpider) AnserinWallpapers.triggerClearCocoons();
                                     else AnserinWallpapers.triggerBlink();
                                 }
                             }

@@ -126,6 +126,32 @@ Scope {
         gold:    { name: "Solar",   hue: 56,  sat: 96, swatch: "#ffe642" }
     })
 
+    readonly property var spiderDefaults: ({
+        preset: "crimson",
+        colorCycle: false,
+        codeBg: true,
+        codeScroll: true,
+        codeSpotlight: true,
+        spiderCount: 1,
+        scale: 1.0,
+        webSpokes: 16,
+        webOpacity: 0.42,
+        cellSize: 7,
+        crawlSpeed: 1.0,
+        codeBright: 0.72,
+        glow: 0.55
+    })
+
+    readonly property var spiderPresetOrder: ["crimson", "blue", "violet", "cyan", "green", "gold"]
+    readonly property var spiderPresets: ({
+        crimson: { name: "Widow",  hue: 350, sat: 100, swatch: "#e6002b" },
+        blue:    { name: "Cobalt", hue: 228, sat: 100, swatch: "#1d4bff" },
+        violet:  { name: "Violet", hue: 274, sat: 96,  swatch: "#8424ff" },
+        cyan:    { name: "Teal",   hue: 190, sat: 100, swatch: "#00b8e6" },
+        green:   { name: "Venom",  hue: 138, sat: 96,  swatch: "#00d957" },
+        gold:    { name: "Amber",  hue: 36,  sat: 100, swatch: "#ff9500" }
+    })
+
     readonly property var blackHoleDefaults: ({
         preset: "white",
         scale: 1.0,
@@ -339,7 +365,20 @@ Scope {
         const eyePp = builtInDir + "/ascii-eye-preview.png";
         const scorpFp = builtInDir + "/ASCII-Scorpion.Anserin";
         const scorpPp = builtInDir + "/ascii-scorpion-preview.png";
+        const spidFp = builtInDir + "/ASCII-Spider.Anserin";
+        const spidPp = builtInDir + "/ascii-spider-preview.png";
         return [{
+            id: "ascii-spider",
+            name: "ASCII Spider",
+            engine: "ascii-spider",
+            fileName: "ASCII-Spider.Anserin",
+            filePath: spidFp,
+            previewPath: spidPp,
+            previewUrl: "file://" + spidPp,
+            accent: "#e6002b",
+            defaults: spiderDefaults,
+            builtIn: true
+        }, {
             id: "ascii-waterfall",
             name: "ASCII Waterfall",
             engine: "ascii-waterfall",
@@ -430,6 +469,10 @@ Scope {
     property int clearCracksNonce: 0
     function triggerClearCracks() { clearCracksNonce++; }
 
+    // Incremented to dissolve all active cocoons on ASCII Spider wallpaper instances
+    property int clearCocoonsNonce: 0
+    function triggerClearCocoons() { clearCocoonsNonce++; }
+
     function isAnserinPath(path) {
         if (!path) return false;
         return String(path).replace(/^file:\/\//, "").trim().toLowerCase().endsWith(".anserin");
@@ -479,9 +522,10 @@ Scope {
     function _defaultsForItem(it) {
         const eng = it && it.engine ? String(it.engine) : "ascii-eye";
         const engineDefs = eng === "ascii-scorpion" ? scorpionDefaults
+            : (eng === "ascii-spider" ? spiderDefaults
             : (eng === "ascii-blackhole" ? blackHoleDefaults
             : (eng === "ascii-koipond" ? koiPondDefaults
-            : (eng === "ascii-waterfall" ? waterfallDefaults : eyeDefaults)));
+            : (eng === "ascii-waterfall" ? waterfallDefaults : eyeDefaults))));
         return Object.assign({}, engineDefs, it && it.defaults ? it.defaults : {});
     }
 
