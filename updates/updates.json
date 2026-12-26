@@ -1,6 +1,80 @@
 {
   "versions": [
     {
+      "version": "0.6.0",
+      "date": "2026-12-26",
+      "posts": [
+        {
+          "id": "anserin-ascii-wallpapers",
+          "tag": "feature",
+          "title": "Anserin live GPU ASCII wallpapers (Eye, Scorpion, Black Hole, Koi Pond)",
+          "image": "docs/updates/0.6.0-ascii-koipond.jpg",
+          "images": [
+            { "label": "ASCII Koi Pond", "src": "docs/updates/0.6.0-ascii-koipond.jpg" },
+            { "label": "ASCII Black Hole", "src": "docs/updates/0.6.0-ascii-blackhole.jpg" },
+            { "label": "ASCII Scorpion", "src": "docs/updates/0.6.0-ascii-scorpion.jpg" },
+            { "label": "ASCII Eye", "src": "docs/updates/0.6.0-ascii-eye.jpg" }
+          ],
+          "details": "The wallpaper picker now includes a dedicated Anserin special category for interactive GPU-rendered .Anserin wallpapers, shipping with four built-in scenes: ASCII Koi Pond (2-pass GPU pond with swimming koi, lily pads and dragonfly), ASCII Black Hole (2-pass Gargantua gravitational lensing and accretion disk), ASCII Scorpion (interactive scorpion with tail strike cracks and scrolling code backdrop) and ASCII Eye (pointer-tracking ASCII iris with auto-blink).\n\nEach .Anserin wallpaper has its own live tuning drawer in the wallpaper picker (colour presets, cell size, scale, glow and scene-specific toggles), automatically feeds its cover artwork into Matugen theming and the left Hub's User backdrop, and pauses immediately on F11 fullscreen or lock screen so it uses 0% CPU/GPU behind fullscreen apps.",
+          "resources": {
+            "ram": "no extra (same as a static wallpaper)",
+            "cpu": "about 9-11% of one core (0% with a static wallpaper)",
+            "disk": "+2.4 MB"
+          }
+        },
+        {
+          "id": "precision-orbit-starfield",
+          "tag": "feature",
+          "title": "Precision Orbit Default UI and interactive GPU Starfield",
+          "image": "docs/updates/0.6.0-starfield-panels.jpg",
+          "images": [
+            { "label": "Hub & Control Center", "src": "docs/updates/0.6.0-starfield-panels.jpg" },
+            { "label": "Starfield Settings", "src": "docs/updates/0.6.0-starfield-settings.jpg" }
+          ],
+          "details": "The Default look for both the left Hub and right Control Center has been refreshed with the Precision Orbit layout (crisp orbital dial rings, subtle hairline cards and balanced spacing) over a live GPU starfield backdrop.\n\nMoving the pointer across a Default panel shoots glowing constellation beams straight onto nearby stars using an exact integer star hash so beams stay locked to star centres. Open Edit panel (the pencil button) and click the outer gear icon to toggle Starfield on or off, pick a beam preset (1-3, Single, Web or Comet) and tune star density, max beams, capture radius, shoot speed, glow and drift. The shader stops completely when the panel closes.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "about 12-15% of one core with Starfield on (0.4% off)",
+            "disk": "+74 KB"
+          }
+        },
+        {
+          "id": "control-center-ui-redesign",
+          "tag": "improved",
+          "title": "Redesigned Profile Account, Desktop style previews and Terminal & Fastfetch live previews",
+          "image": "docs/updates/0.6.0-cc-terminal-fastfetch.jpg",
+          "images": [
+            { "label": "Terminal & Fastfetch", "src": "docs/updates/0.6.0-cc-terminal-fastfetch.jpg" },
+            { "label": "Desktop Previews", "src": "docs/updates/0.6.0-cc-desktop-previews.jpg" },
+            { "label": "Profile Account", "src": "docs/updates/0.6.0-cc-profile.jpg" }
+          ],
+          "details": "Before: General used a compact side-by-side avatar row, Desktop listed multiple small style cards at once for Workspaces, Time & Date and Network, and Terminal settings had no live preview for your prompt, window blur or Fastfetch layout.\n\nNow: General features a centered minimal studio Profile Account card with circular avatar mask, interactive two-tone hover glow (click the avatar directly to pick a photo, with a compact Reset pill when a custom photo is set), and a clean Local user subtitle; Desktop unifies Workspaces, Time & Date and Network into single full-width live previews with segmented pill switches; and Terminal adds both a live Kitty prompt preview on your real wallpaper and a 2-box Fastfetch preview that reads your real ~/.config/anserin/fastfetch/{ascii,pngs}/ files with an inline dropdown picker and Shuffle mode. All preview assets release automatically when closed.",
+          "resources": {
+            "ram": "about 2 MB",
+            "cpu": "about 0-3% of one core (zero idle loops)",
+            "disk": "+60 KB"
+          }
+        },
+        {
+          "id": "intel-igpu-drm-telemetry",
+          "tag": "fixbug",
+          "title": "Measure real Intel iGPU utilization via DRM fdinfo delta",
+          "details": "System monitor GPU percentages on Intel integrated graphics now reflect real render-engine load instead of clock frequency ratios.",
+          "report": {
+            "where": "System telemetry (src/scripts/sys_telemetry.py) on Intel iGPU (i915 / xe)",
+            "wrong": "Intel GPU usage fell back to gt_act_freq_mhz / gt_max_freq_mhz, which tracked clock speed rather than real render-engine busy time.",
+            "changed": "Sampled per-client DRM render-engine nanoseconds from /proc/*/fdinfo/* without root and calculated real utilization from the delta between telemetry samples."
+          }
+        },
+        {
+          "id": "remove-report-and-weather-alerts",
+          "tag": "removed",
+          "title": "Remove Report tab and Weather Alerts",
+          "details": "Removed the Report tab and its report assets from Control Center, and removed the Weather Alerts card along with its background WeatherAlerts and GovAlerts services to keep Control Center and background timers lean. Standard Weather forecasts and location settings remain unchanged."
+        }
+      ]
+    },
+    {
       "version": "0.5.6",
       "date": "2026-12-24",
       "posts": [
