@@ -1,12 +1,23 @@
 import QtQuick
+import QtQuick.Window
+import Quickshell.Hyprland
 import "../../"
 import "../../ui"
+import "."
 
 // Floating settings overlay opened by the gear icon (󰒓) on any *.Anserin special wallpaper.
 // Hosted lazily inside Main.qml ONLY while AnserinWallpapers.settingsOpen is true (0 extra PanelWindow/GL context).
+// Option 1A: If customizing an .Anserin wallpaper that is NOT currently active on desktop, renders it live
+// fullscreen behind the drawer so every preset/slider tweak is visible in real time (released 100% on close).
 Item {
     id: win
     anchors.fill: parent
+
+    readonly property var hostScreen: win.Window.window ? win.Window.window.screen : null
+    readonly property real pixelScale: {
+        const m = hostScreen ? Hyprland.monitorFor(hostScreen) : null;
+        return m && m.scale > 0 ? m.scale : 1.0;
+    }
 
     readonly property var itemMeta: AnserinWallpapers.resolveItem(AnserinWallpapers.settingsTargetPath || AnserinWallpapers.settingsTargetId)
     readonly property string targetId: itemMeta ? itemMeta.id : "ascii-eye"
@@ -43,6 +54,24 @@ Item {
 
     function s(v) { return Scaler.s(v); }
     function closeMe() { AnserinWallpapers.closeSettings(); }
+
+    // Live fullscreen ASCII preview behind the settings card when customizing a non-active .Anserin wallpaper (1A)
+    Rectangle {
+        anchors.fill: parent
+        z: -2
+        color: "#06080f"
+        visible: !win.isCurrentWallpaper && win.targetPath !== ""
+        opacity: visible ? 1.0 : 0.0
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+        AnserinLivePreview {
+            anchors.fill: parent
+            active: !win.isCurrentWallpaper && win.targetPath !== ""
+            targetPath: win.targetPath
+            pixelScale: win.pixelScale
+            hostScreen: win.hostScreen
+        }
+    }
 
     // Dismiss on Escape or clicking outside the card
     Item {
