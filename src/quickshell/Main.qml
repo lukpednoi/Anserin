@@ -378,7 +378,7 @@ PanelWindow {
         interval: 2000
         repeat: true
         running: masterWindow.currentActive === "hidden" && masterWindow.targetActive === "hidden" && !masterWindow.isVisible
-            && !masterWindow.isClosing
+            && !masterWindow.isClosing && !ThemeReveal.busy
             && masterWindow.builtWidgets > 0
         onTriggered: masterWindow.releaseHiddenWidgets()
     }

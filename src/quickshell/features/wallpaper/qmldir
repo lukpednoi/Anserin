@@ -3,6 +3,8 @@ WallpaperGrid 1.0 WallpaperGrid.qml
 WallpaperEngine 1.0 WallpaperEngine.qml
 WallpaperCarouselCard 1.0 WallpaperCarouselCard.qml
 WallpaperFilterBar 1.0 WallpaperFilterBar.qml
+ShortcutStage 1.0 ShortcutStage.qml
+AnserinLivePreview 1.0 AnserinLivePreview.qml
 AsciiEyeWallpaper 1.0 AsciiEyeWallpaper.qml
 AsciiScorpionWallpaper 1.0 AsciiScorpionWallpaper.qml
 AsciiScorpionCrackLayer 1.0 AsciiScorpionCrackLayer.qml

@@ -155,20 +155,24 @@ Item {
             }
         }
 
-        // ---- Option Buttons (Default / Glass / Light: Segmented Pill Bar) ----
+        // ---- Option Buttons (Default / Glass / Light: Segmented Pill Bar / 3-col Grid for >4 styles) ----
         Rectangle {
             visible: !mc.night && mc.styles.length > 0
+            readonly property bool multiRow: mc.styles.length > 4
+            readonly property int rowCount: multiRow ? Math.ceil(mc.styles.length / 3) : 1
             width: parent.width
-            height: 40
+            height: rowCount * 36 + (rowCount - 1) * 4 + 8
             radius: 13
             color: mc.isDark ? Qt.rgba(0, 0, 0, 0.22) : Qt.rgba(0, 0, 0, 0.045)
             border.width: 1
             border.color: mc.isDark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.07)
 
-            RowLayout {
+            GridLayout {
                 anchors.fill: parent
                 anchors.margins: 4
-                spacing: 4
+                columns: parent.multiRow ? 3 : Math.max(1, mc.styles.length)
+                columnSpacing: 4
+                rowSpacing: 4
 
                 Repeater {
                     model: mc.styles
@@ -180,6 +184,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.fillHeight: true
+                        Layout.preferredHeight: 32
 
                         SpringVal {
                             id: segSc

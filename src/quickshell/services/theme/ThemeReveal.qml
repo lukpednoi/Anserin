@@ -43,6 +43,19 @@ Item {
         markProc.running = true;
     }
 
+    // Called when a known screen-global point (e.g. center of a wallpaper card) should be the reveal origin.
+    function markPoint(gx, gy) {
+        if (gx === undefined || gy === undefined || isNaN(gx) || isNaN(gy)) {
+            markHere();
+            return;
+        }
+        markProc.running = false;
+        _useMarkWhenReady = false;
+        _markX = gx;
+        _markY = gy;
+        _markAt = Date.now();
+    }
+
     // Run `action` under the reveal. opts.wallpaper: a wallpaper is changing (wait until it is drawn);
     // opts.colors: new colours will follow (wait for them); opts.deferred: keep the desktop live until those colours
     // are ready and only then take the picture (no frozen screen while they are made).

@@ -17,9 +17,23 @@ Item {
     width: Screen.width
     focus: true
     property bool embedded: false
+    readonly property string shortcutStyle: {
+        const s = String(Config.getSetting("theme.wallpaperStyle", "triwing") || "triwing");
+        if (s === "orbital" || s === "vinyl" || s === "fan" || s === "cinema" || s === "stack") return s;
+        return "triwing";
+    }
+    // Standalone wallpaper shortcut uses the new 6-style ShortcutStage; Left Panel (embedded) & Lock Picker keep legacy layouts untouched.
+    readonly property bool useShortcutStage: !embedded && !forLock
     // the Orbit page always browses in three columns, whatever layout is saved for the other pickers
-    readonly property bool gridLayout: embedded || Config.getSetting("theme.wallpaperStyle", "original") === "grid"
+    readonly property bool gridLayout: embedded
     readonly property var activeView: gridLayout && gridLoader.item ? gridLoader.item.view : carousel
+    readonly property var shortcutLocalModel: localProxyModel
+    readonly property var shortcutVideoModel: videoProxyModel
+    readonly property var shortcutAnserinModel: anserinProxyModel
+    readonly property var shortcutPreviewPlayer: globalPreviewPlayer
+    property bool _instantExit: false
+    property bool _pendingCloseOnHold: false
+    property bool _keepShortcutDuringReveal: false
     onGridLayoutChanged: resetPreviewPlayer()
     onActiveViewChanged: if (visible && activeView) {
         isFilterAnimating = true;
@@ -129,8 +143,76 @@ Item {
     function startExit(onFinished) {
         if (isExiting) return;
         isExiting = true;
+        window._pendingCloseOnHold = false;
+        shortcutCloseFallback.stop();
         exitCallback = onFinished;
+        if (window._instantExit) {
+            window._instantExit = false;
+            let cb = window.exitCallback;
+            window.exitCallback = null;
+            if (cb) cb();
+            return;
+        }
+        if (window.useShortcutStage) {
+            shortcutExitAnim.restart();
+            return;
+        }
         exitAnim.restart();
+    }
+
+    SequentialAnimation {
+        id: shortcutExitAnim
+        running: false
+        PauseAnimation { duration: 250 }
+        ScriptAction {
+            script: {
+                if (window.exitCallback) {
+                    let cb = window.exitCallback;
+                    window.exitCallback = null;
+                    cb();
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: shortcutCloseFallback
+        interval: 2500
+        repeat: false
+        onTriggered: {
+            if (window._pendingCloseOnHold) {
+                window._pendingCloseOnHold = false;
+                window._closeAfterApply();
+            }
+        }
+    }
+
+    Connections {
+        target: ThemeReveal
+        enabled: window._pendingCloseOnHold || window._keepShortcutDuringReveal
+        function onPhaseChanged() {
+            if (ThemeReveal.phase === "idle") {
+                window._keepShortcutDuringReveal = false;
+            }
+            if (ThemeReveal.phase === "holding" || ThemeReveal.phase === "sweeping" || ThemeReveal.phase === "idle") {
+                if (window._pendingCloseOnHold) {
+                    window._pendingCloseOnHold = false;
+                    shortcutCloseFallback.stop();
+                    window._closeAfterApply();
+                }
+            }
+        }
+    }
+
+    function closeShortcutOverlay(instant) {
+        if (typeof masterWindow !== "undefined" && masterWindow && typeof masterWindow.switchWidget === "function") {
+            window._instantExit = Boolean(instant);
+            masterWindow.switchWidget("hidden", "");
+        }
+    }
+
+    function _closeAfterApply() {
+        window.closeShortcutOverlay(true);
     }
 
     SequentialAnimation {
@@ -542,7 +624,38 @@ Item {
         AnserinWallpapers.openSettings(target, window.targetScreenName);
     }
 
+    function applyWallpaperFromShortcut(safeFileName, isVideo, gx, gy) {
+        if (!safeFileName || window.isApplying) return;
+        if (window.forLock) { window.applyForLock(safeFileName); return; }
+        let outputs = window.getMonitorOutputs();
+        if (outputs === "none") return;
+
+        window._pendingCloseOnHold = true;
+        window._keepShortcutDuringReveal = true;
+        shortcutCloseFallback.restart();
+        ThemeReveal.markPoint(gx, gy);
+        window._applyWallpaperCore(safeFileName, isVideo, true);
+
+        if (window._pendingCloseOnHold) {
+            if (ThemeReveal.phase === "holding" || ThemeReveal.phase === "sweeping") {
+                window._pendingCloseOnHold = false;
+                shortcutCloseFallback.stop();
+                window.closeShortcutOverlay(true);
+            } else if (ThemeReveal.phase === "idle") {
+                // Already active wallpaper (ThemeReveal skipped): close cleanly right away
+                window._pendingCloseOnHold = false;
+                window._keepShortcutDuringReveal = false;
+                shortcutCloseFallback.stop();
+                window.closeShortcutOverlay(false);
+            }
+        }
+    }
+
     function applyWallpaper(safeFileName, isVideo) {
+        window._applyWallpaperCore(safeFileName, isVideo, false);
+    }
+
+    function _applyWallpaperCore(safeFileName, isVideo, originAlreadyMarked) {
         if (!safeFileName || window.isApplying) return;
         if (window.forLock) { window.applyForLock(safeFileName); return; }
 
@@ -551,7 +664,7 @@ Item {
 
         window.isApplying = true;
         applyUnlockTimer.restart();
-        ThemeReveal.markHere();
+        if (!originAlreadyMarked) ThemeReveal.markHere();
 
         window.targetWallName = safeFileName;
         let realFileName = window.getOriginalFileName(safeFileName);
@@ -615,35 +728,8 @@ Item {
         }
 
         window.setWallpaperOnMonitors(finalPath, randomTransition);
-
-        let isVid = !isAns && (isVideo || window.isVideoTarget(safeFileName) || finalPath.toLowerCase().match(/\.(mp4|mkv|mov|webm)$/) !== null);
-
-        if (isAns) {
-            if (posterPath && posterPath !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(posterPath);
-            }
-        } else if (isVid) {
-            if (posterPath && posterPath !== "") {
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(posterPath);
-                }
-            } else {
-                let snap = Caching.getCacheDir("wallpaper") + "/current_wallpaper.png";
-                videoSnapshotProcess.command = [
-                    "bash", "-c",
-                    "ffmpeg -y -hide_banner -loglevel error -ss 0.5 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null",
-                    "_",
-                    finalPath,
-                    snap
-                ];
-                window.mediaApplyPending = true;
-                videoSnapshotProcess.running = true;
-            }
-        } else {
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(finalPath);
-            }
-        }
+        // Matugen + frame-0 video still extraction are owned cleanly by Wallpaper.setWallpaper / WallpaperEngine
+        // (avoids duplicate Matugen.generate / ffmpeg races that caused a second theme flash on video switches).
     }
 
     QtObject {
@@ -744,7 +830,10 @@ Item {
             if (!window.embedded) Wallpaper.pickForLock = false;
             window._refreshedForDisplay = false;
             window.isExiting = false;
-            exitAnim.stop();
+            shortcutExitAnim.stop();
+        shortcutCloseFallback.stop();
+        window._pendingCloseOnHold = false;
+        exitAnim.stop();
             window.initialFocusSet = false;
             window.allowAddAnimation = false;
             window.searchIndexRestored = false;
@@ -777,7 +866,10 @@ Item {
             }
         } else {
             window.isExiting = false;
-            exitAnim.stop();
+            shortcutExitAnim.stop();
+        shortcutCloseFallback.stop();
+        window._pendingCloseOnHold = false;
+        exitAnim.stop();
             window.loadMonitors();
             if (!window._refreshedForDisplay) {
                 window.refreshForDisplay();
@@ -1680,11 +1772,11 @@ Item {
         window.isModelChanging = false;
     }
 
-    Shortcut { sequence: "Left"; enabled: !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(-1) }
-    Shortcut { sequence: "Right"; enabled: !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(1) }
+    Shortcut { sequence: "Left"; enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(-1) }
+    Shortcut { sequence: "Right"; enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(1) }
     Shortcut {
         sequence: "Return"
-        enabled: !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying
+        enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying
         onActivated: {
             if (window.activeView.currentIndex >= 0 && window.activeView.currentIndex < displayModel.count) {
                 let item = displayModel.get(window.activeView.currentIndex);
@@ -1694,7 +1786,7 @@ Item {
     }
     Shortcut {
         sequence: "F"
-        enabled: window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying && window.currentFilter !== "Search"
+        enabled: !window.useShortcutStage && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying && window.currentFilter !== "Search"
         onActivated: {
             if (window.activeView.currentIndex >= 0 && window.activeView.currentIndex < displayModel.count) {
                 let item = displayModel.get(window.activeView.currentIndex);
@@ -1702,8 +1794,8 @@ Item {
             }
         }
     }
-    Shortcut { sequence: "Tab"; enabled: window.visible && !window.isApplying; onActivated: window.cycleFilter(1) }
-    Shortcut { sequence: "Backtab"; enabled: window.visible && !window.isApplying; onActivated: window.cycleFilter(-1) }
+    Shortcut { sequence: "Tab"; enabled: !window.useShortcutStage && window.visible && !window.isApplying; onActivated: window.cycleFilter(1) }
+    Shortcut { sequence: "Backtab"; enabled: !window.useShortcutStage && window.visible && !window.isApplying; onActivated: window.cycleFilter(-1) }
 
     ListModel { id: localProxyModel }
     ListModel { id: videoProxyModel }
@@ -1840,7 +1932,7 @@ Item {
     ListView {
         id: carousel
         objectName: "wallpaper-carousel"
-        visible: !window.gridLayout
+        visible: !window.useShortcutStage && !window.gridLayout
         anchors.fill: parent
         opacity: window.isReady ? 1.0 : 0.0
         anchors.margins: window.isReady ? 0 : window.s(40)
@@ -1892,7 +1984,7 @@ Item {
 
         header: Item { width: Math.max(0, (window.activeView.width / 2) - ((window.itemWidth * 1.5) / 2) + window.selectedCenterOffset) }
         footer: Item { width: Math.max(0, (window.activeView.width / 2) - ((window.itemWidth * 1.5) / 2) - window.selectedCenterOffset) }
-        model: window.gridLayout ? null : displayModel
+        model: (window.useShortcutStage || window.gridLayout) ? null : displayModel
 
         MouseArea {
             anchors.fill: parent; acceptedButtons: Qt.NoButton
@@ -1921,9 +2013,29 @@ Item {
 
     WallpaperFilterBar {
         id: filterBarBackground
+        visible: !window.useShortcutStage
         hostWin: window
         monitorListModel: monitorModel
         searchStateObj: searchState
+    }
+
+    // New 6-style 60 FPS Shortcut Stage (loaded strictly on demand when standalone shortcut is open;
+    // stays mounted during the 250 ms exit glide animation, and defers teardown while ThemeReveal.busy
+    // so destroying 4K textures / delegates never hitches the ThemeReveal circle sweep — 0% GPU while hidden)
+    Loader {
+        id: shortcutLoader
+        anchors.fill: parent
+        z: 50
+        active: window.useShortcutStage && (window.visible || window._keepShortcutDuringReveal)
+        visible: window.visible
+        source: active ? Qt.resolvedUrl("ShortcutStage.qml") : ""
+        onLoaded: {
+            if (!item) return;
+            item.hostWin = window;
+            item.styleId = Qt.binding(() => window.shortcutStyle);
+            item.active = Qt.binding(() => window.useShortcutStage && (window.visible || window._keepShortcutDuringReveal));
+            item.stageOpen = Qt.binding(() => window.useShortcutStage && window.visible && !window.isExiting);
+        }
     }
     Component.onCompleted: {
         Quickshell.execDetached(["bash", "-c", 'mkdir -p "$1"', "_", decodeURIComponent(window.searchDir.replace("file://", ""))]);
@@ -1943,6 +2055,9 @@ Item {
 
     Component.onDestruction: {
         resetPreviewPlayer();
+        shortcutExitAnim.stop();
+        shortcutCloseFallback.stop();
+        window._pendingCloseOnHold = false;
         exitAnim.stop();
         focusTimer.stop();
         anchorScrollTimer.stop();
@@ -1968,7 +2083,7 @@ Item {
         id: gridLoader
         anchors.fill: parent
         anchors.topMargin: filterBarBackground.y + filterBarBackground.height + window.s(12)
-        active: window.gridLayout && window.visible
+        active: !window.useShortcutStage && window.gridLayout && window.visible
         sourceComponent: WallpaperGrid { browser: window }
     }
 }

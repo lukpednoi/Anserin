@@ -80,6 +80,27 @@ Column {
     readonly property var netStyles: ["button", "text"]
     readonly property int netStyleIdx: Math.max(0, netStyles.indexOf(bs.wifiStyle || "button"))
 
+    readonly property var wallpaperStyleList: [
+        { id: "triwing", name: "Tri-Wing" },
+        { id: "orbital", name: "Half-Orbital" },
+        { id: "vinyl",   name: "Vinyl Deck" },
+        { id: "fan",     name: "Card Fan" },
+        { id: "cinema",  name: "Cinema" },
+        { id: "stack",   name: "Stack Toss" }
+    ]
+    readonly property string currentWallpaperStyle: {
+        const s = String(Config.getSetting("theme.wallpaperStyle", "triwing") || "triwing");
+        for (let i = 0; i < wallpaperStyleList.length; i++) {
+            if (wallpaperStyleList[i].id === s) return s;
+        }
+        return "triwing";
+    }
+    function setWallpaperStyle(id) {
+        const cur = Object.assign({}, Config.getSetting("theme", {}));
+        cur.wallpaperStyle = id;
+        Config.setSetting("theme", cur);
+    }
+
     // Real module face preview stand-ins (as original PanelPage)
     readonly property int wsPreviewCount: Math.max(2, Math.min(5, Math.round(wsCount)))
     readonly property var wsPreviewIndices: {
@@ -146,6 +167,23 @@ Column {
             SToggle { app: page.app; Layout.fillWidth: true; Layout.preferredWidth: 1; icon: "󰕰"; title: "Workspace only"; geoShape: "cookie4"; checked: page.panelWsOnly; onToggled: (v) => { Config.setSetting("panel.workspaceOnly", v); page.app.sfx.playToggle(v); } }
         }
         SSlider { app: page.app; icon: "󰔛"; title: "Hide delay"; value: page.panelDelayFrac; valueText: Math.round((300 + page.panelDelayFrac * 4700) / 100) * 100 + " ms"; onMoved: (v) => page.panelDelayFrac = v }
+    }
+
+    SCard {
+        app: page.app
+        title: "Wallpaper Switcher"; icon: "󰸉"
+        ModuleStyleCards {
+            app: page.app
+            night: page.app ? page.app.night : false
+            width: parent.width
+            styles: page.wallpaperStyleList
+            current: page.currentWallpaperStyle
+            previewHeight: 140
+            active: page.visible
+            faceFor: function(id) { return Qt.resolvedUrl("../WallpaperStylePreview.qml"); }
+            widgetFor: function(id) { return { styleId: id }; }
+            onPicked: (id) => { page.setWallpaperStyle(id); page.app.sfx.playSwitch(); }
+        }
     }
 
     SCard {

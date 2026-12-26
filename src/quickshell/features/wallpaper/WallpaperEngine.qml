@@ -90,12 +90,16 @@ ShellRoot {
                     const m = Hyprland.monitorFor(barWindow.screen);
                     return m && m.scale > 0 ? m.scale : 1;
                 }
-                // ThemeReveal waits for these before its circle sweeps: the new wallpaper is drawn, and the colours
-                // of a video wallpaper (from a still frame) are being made
+                // ThemeReveal waits for these before its circle sweeps: the new wallpaper is actually rendered on GPU.
+                // For live videos, waits until QVideoSink has a real non-zero decoded frame + 2 frames presented so
+                // ThemeReveal opens straight onto live moving video with ZERO black flash!
                 readonly property bool mediaReady: {
                     if (barWindow.isPreloading || barWindow.transitionProgress < 1.0) return false;
                     const vid = barWindow.activeLayer === 0 ? barWindow.isVideoA : barWindow.isVideoB;
-                    if (vid) return true;
+                    if (vid) {
+                        const ldr = barWindow.activeLayer === 0 ? videoLoaderA : videoLoaderB;
+                        return ldr.status === Loader.Ready && ldr.item !== null && ldr.item.frameRendered === true;
+                    }
                     const ans = barWindow.activeLayer === 0 ? barWindow.isAnserinA : barWindow.isAnserinB;
                     if (ans) {
                         const ldr = barWindow.activeLayer === 0 ? anserinLoaderA : anserinLoaderB;
@@ -217,20 +221,14 @@ ShellRoot {
                     }
                 }
 
-                Timer {
-                    id: videoWarmUpTimer
-                    interval: 250
-                    repeat: false
-                    onTriggered: barWindow.triggerTransition()
-                }
-
+                // Fast single-frame snapshot for Matugen + WallpaperBlur fallback (scaled <=1600px for instant decode)
                 Process {
                     id: videoSnapshotProcess
                     running: false
                     property string targetPath: ""
                     command: [
                         "bash", "-c",
-                        "ffmpeg -y -hide_banner -loglevel error -ss 00:00:01 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null; cp -f \"$2\" \"$3\" 2>/dev/null || true",
+                        "ffmpeg -y -hide_banner -loglevel error -ss 00:00:01 -i \"$1\" -frames:v 1 -vf \"scale='min(1600,iw)':-2\" -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -vf \"scale='min(1600,iw)':-2\" -q:v 2 \"$2\" 2>/dev/null; cp -f \"$2\" \"$3\" 2>/dev/null || true",
                         "_",
                         targetPath,
                         barWindow.wpSnapshotPath,
@@ -285,9 +283,28 @@ ShellRoot {
                     }
                 }
 
+                function _cleanupInactiveLayer() {
+                    if (barWindow.activeLayer === 0) {
+                        barWindow.stopB();
+                        barWindow.pathB = "";
+                        barWindow.isVideoB = false;
+                        barWindow.isAnserinB = false;
+                    } else {
+                        barWindow.stopA();
+                        barWindow.pathA = "";
+                        barWindow.isVideoA = false;
+                        barWindow.isAnserinA = false;
+                    }
+                }
+
                 function triggerTransition() {
-                    videoWarmUpTimer.stop();
                     barWindow.isPreloading = false;
+                    if (ThemeReveal.covering) {
+                        transitionAnim.stop();
+                        barWindow.transitionProgress = 1.0;
+                        barWindow._cleanupInactiveLayer();
+                        return;
+                    }
                     transitionAnim.restart();
                 }
 
@@ -327,7 +344,6 @@ ShellRoot {
                     }
 
                     transitionAnim.stop();
-                    videoWarmUpTimer.stop();
                     barWindow.transitionProgress = 0.0;
                     barWindow.isPreloading = true;
 
@@ -338,7 +354,7 @@ ShellRoot {
                         barWindow.activeLayer = 0;
                         if (vid) {
                             barWindow.playA();
-                            videoWarmUpTimer.restart();
+                            if (ThemeReveal.covering) barWindow.triggerTransition();
                         } else {
                             barWindow.triggerTransition();
                         }
@@ -349,7 +365,7 @@ ShellRoot {
                         barWindow.activeLayer = 1;
                         if (vid) {
                             barWindow.playB();
-                            videoWarmUpTimer.restart();
+                            if (ThemeReveal.covering) barWindow.triggerTransition();
                         } else {
                             barWindow.triggerTransition();
                         }
@@ -406,7 +422,10 @@ ShellRoot {
                         videoSnapshotProcess.targetPath = cleanPath;
                         videoSnapshotProcess.running = false;
                         videoSnapshotProcess.running = true;
-                    } else if (snapSrc !== "") {
+                    } else if (snapSrc !== "" && !ThemeReveal.covering) {
+                        // Outside ThemeReveal (e.g. direct IPC): still generate Matugen colours.
+                        // Under ThemeReveal.covering, Wallpaper.setWallpaper already triggered Matugen.generate once;
+                        // skipping the duplicate call avoids a second synchronous 112 KB JSON parse on the GUI thread.
                         if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
                             Matugen.generate(snapSrc);
                         }
@@ -442,27 +461,59 @@ ShellRoot {
                     easing.type: Easing.InOutCubic
 
                     onFinished: {
-                        if (barWindow.activeLayer === 0) {
-                            barWindow.stopB();
-                            barWindow.pathB = "";
-                            barWindow.isVideoB = false;
-                            barWindow.isAnserinB = false;
-                        } else {
-                            barWindow.stopA();
-                            barWindow.pathA = "";
-                            barWindow.isVideoA = false;
-                            barWindow.isAnserinA = false;
-                        }
+                        barWindow._cleanupInactiveLayer();
                     }
                 }
 
                 Component {
                     id: videoLayerCompA
                     Item {
+                        id: vidWrapA
                         anchors.fill: parent
-                        function play() { playerA.play(); }
-                        function stop() { playerA.stop(); }
+                        property bool frameRendered: false
+                        function play() {
+                            if (playerA.playbackState !== MediaPlayer.PlayingState) playerA.play();
+                        }
+                        function stop() {
+                            presentDelayA.stop();
+                            fallbackReadyA.stop();
+                            playerA.stop();
+                        }
+                        function _checkReady() {
+                            if (frameRendered) return;
+                            const sink = videoOutputA.videoSink;
+                            const hasSize = sink && sink.videoSize && sink.videoSize.width > 0 && sink.videoSize.height > 0;
+                            if (hasSize && playerA.playbackState === MediaPlayer.PlayingState && playerA.position > 0) {
+                                if (!presentDelayA.running) presentDelayA.restart();
+                            }
+                        }
                         readonly property var videoSink: videoOutputA.videoSink
+
+                        Timer {
+                            id: presentDelayA
+                            interval: 48
+                            repeat: false
+                            onTriggered: {
+                                fallbackReadyA.stop();
+                                vidWrapA.frameRendered = true;
+                                if (barWindow.isPreloading && barWindow.activeLayer === 0) barWindow.triggerTransition();
+                            }
+                        }
+
+                        Timer {
+                            id: fallbackReadyA
+                            interval: 1800
+                            repeat: false
+                            onTriggered: {
+                                vidWrapA.frameRendered = true;
+                                if (barWindow.isPreloading && barWindow.activeLayer === 0) barWindow.triggerTransition();
+                            }
+                        }
+
+                        Connections {
+                            target: videoOutputA.videoSink
+                            function onVideoSizeChanged() { vidWrapA._checkReady(); }
+                        }
 
                         MediaPlayer {
                             id: playerA
@@ -470,9 +521,17 @@ ShellRoot {
                             source: barWindow.isVideoA && barWindow.pathA ? "file://" + barWindow.pathA : ""
                             videoOutput: videoOutputA
                             loops: MediaPlayer.Infinite
+                            onSourceChanged: {
+                                presentDelayA.stop();
+                                vidWrapA.frameRendered = false;
+                                if (source.toString() !== "") fallbackReadyA.restart();
+                                else fallbackReadyA.stop();
+                            }
+                            onPlaybackStateChanged: vidWrapA._checkReady()
+                            onPositionChanged: (pos) => { if (pos > 0) vidWrapA._checkReady(); }
                             onMediaStatusChanged: {
                                 if ((mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) && barWindow.activeLayer === 0 && barWindow.isVideoA && !barWindow.playbackPaused) {
-                                    playerA.play();
+                                    vidWrapA.play();
                                 }
                             }
                         }
@@ -488,10 +547,52 @@ ShellRoot {
                 Component {
                     id: videoLayerCompB
                     Item {
+                        id: vidWrapB
                         anchors.fill: parent
-                        function play() { playerB.play(); }
-                        function stop() { playerB.stop(); }
+                        property bool frameRendered: false
+                        function play() {
+                            if (playerB.playbackState !== MediaPlayer.PlayingState) playerB.play();
+                        }
+                        function stop() {
+                            presentDelayB.stop();
+                            fallbackReadyB.stop();
+                            playerB.stop();
+                        }
+                        function _checkReady() {
+                            if (frameRendered) return;
+                            const sink = videoOutputB.videoSink;
+                            const hasSize = sink && sink.videoSize && sink.videoSize.width > 0 && sink.videoSize.height > 0;
+                            if (hasSize && playerB.playbackState === MediaPlayer.PlayingState && playerB.position > 0) {
+                                if (!presentDelayB.running) presentDelayB.restart();
+                            }
+                        }
                         readonly property var videoSink: videoOutputB.videoSink
+
+                        Timer {
+                            id: presentDelayB
+                            interval: 48
+                            repeat: false
+                            onTriggered: {
+                                fallbackReadyB.stop();
+                                vidWrapB.frameRendered = true;
+                                if (barWindow.isPreloading && barWindow.activeLayer === 1) barWindow.triggerTransition();
+                            }
+                        }
+
+                        Timer {
+                            id: fallbackReadyB
+                            interval: 1800
+                            repeat: false
+                            onTriggered: {
+                                vidWrapB.frameRendered = true;
+                                if (barWindow.isPreloading && barWindow.activeLayer === 1) barWindow.triggerTransition();
+                            }
+                        }
+
+                        Connections {
+                            target: videoOutputB.videoSink
+                            function onVideoSizeChanged() { vidWrapB._checkReady(); }
+                        }
 
                         MediaPlayer {
                             id: playerB
@@ -499,9 +600,17 @@ ShellRoot {
                             source: barWindow.isVideoB && barWindow.pathB ? "file://" + barWindow.pathB : ""
                             videoOutput: videoOutputB
                             loops: MediaPlayer.Infinite
+                            onSourceChanged: {
+                                presentDelayB.stop();
+                                vidWrapB.frameRendered = false;
+                                if (source.toString() !== "") fallbackReadyB.restart();
+                                else fallbackReadyB.stop();
+                            }
+                            onPlaybackStateChanged: vidWrapB._checkReady()
+                            onPositionChanged: (pos) => { if (pos > 0) vidWrapB._checkReady(); }
                             onMediaStatusChanged: {
                                 if ((mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) && barWindow.activeLayer === 1 && barWindow.isVideoB && !barWindow.playbackPaused) {
-                                    playerB.play();
+                                    vidWrapB.play();
                                 }
                             }
                         }
