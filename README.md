@@ -119,7 +119,7 @@ Where everything comes from and what was changed: **[CREDITS.md](CREDITS.md)**
 <table>
   <tr>
     <td align="center"><a href="https://github.com/lukpednoi"><img src="docs/made-by/lukpednoi.png" width="56" alt="lukpednoi" /></a><br /><a href="https://github.com/lukpednoi"><b>lukpednoi</b></a></td>
-    <td align="center"><img src="docs/made-by/claude.png" width="56" alt="Claude" /><br /><b>Claude</b><br /><code>Opus High</code></td>
-    <td align="center"><img src="docs/made-by/antigravity.png" width="56" alt="Antigravity" /><br /><b>Antigravity</b><br /><code>Neon High</code></td>
+    <td align="center"><img src="docs/made-by/claude.png" width="56" alt="Claude" /><br /><b>Claude</b><br /><code>Opus</code></td>
+    <td align="center"><img src="docs/made-by/antigravity.png" width="56" alt="Antigravity" /><br /><b>Antigravity</b><br /><code>Neon</code></td>
   </tr>
 </table>
