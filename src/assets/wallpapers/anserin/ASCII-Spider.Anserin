@@ -1,0 +1,23 @@
+{
+  "format": "anserin-wallpaper-v1",
+  "id": "ascii-spider",
+  "name": "ASCII Spider",
+  "engine": "ascii-spider",
+  "preview": "ascii-spider-preview.png",
+  "accent": "#e6002b",
+  "defaults": {
+    "preset": "crimson",
+    "colorCycle": false,
+    "codeBg": true,
+    "codeScroll": true,
+    "codeSpotlight": true,
+    "spiderCount": 1,
+    "scale": 1.0,
+    "webSpokes": 16,
+    "webOpacity": 0.42,
+    "cellSize": 7,
+    "crawlSpeed": 1.0,
+    "codeBright": 0.72,
+    "glow": 0.55
+  }
+}
