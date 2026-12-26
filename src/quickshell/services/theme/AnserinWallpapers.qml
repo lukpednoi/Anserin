@@ -266,8 +266,71 @@ Scope {
         }
     })
 
+    readonly property var waterfallDefaults: ({
+        preset: "sakura",
+        timeMode: "day",
+        nightBlend: 0.0,
+        seasonMode: "spring",
+        cellSize: 4,
+        flowSpeed: 1.0,
+        mist: 1.0,
+        contrast: 1.05,
+        showDucks: true,
+        duckSound: true,
+        weather: true,
+        nightFx: true
+    })
+
+    readonly property var waterfallPresetOrder: ["sakura", "emerald", "ginkgo", "maple", "wisteria", "frost"]
+    readonly property var waterfallPresets: ({
+        sakura: {
+            name: "Sakura", swatch: "#f69cc5",
+            low:   Qt.vector4d(0.52, 0.21, 0.40, 1),
+            mid:   Qt.vector4d(0.95, 0.56, 0.75, 1),
+            hi:    Qt.vector4d(1.00, 0.94, 0.98, 1),
+            petal: Qt.vector4d(1.00, 0.82, 0.91, 1)
+        },
+        emerald: {
+            name: "Green", swatch: "#5ec444",
+            low:   Qt.vector4d(0.10, 0.28, 0.16, 1),
+            mid:   Qt.vector4d(0.29, 0.64, 0.24, 1),
+            hi:    Qt.vector4d(0.78, 0.94, 0.44, 1),
+            petal: Qt.vector4d(0.64, 0.92, 0.42, 1)
+        },
+        ginkgo: {
+            name: "Yellow", swatch: "#f5c332",
+            low:   Qt.vector4d(0.52, 0.26, 0.08, 1),
+            mid:   Qt.vector4d(0.94, 0.68, 0.14, 1),
+            hi:    Qt.vector4d(1.00, 0.96, 0.62, 1),
+            petal: Qt.vector4d(1.00, 0.86, 0.30, 1)
+        },
+        maple: {
+            name: "Maple", swatch: "#e64b35",
+            low:   Qt.vector4d(0.36, 0.09, 0.15, 1),
+            mid:   Qt.vector4d(0.84, 0.23, 0.18, 1),
+            hi:    Qt.vector4d(1.00, 0.68, 0.36, 1),
+            petal: Qt.vector4d(0.98, 0.42, 0.26, 1)
+        },
+        wisteria: {
+            name: "Violet", swatch: "#b482f4",
+            low:   Qt.vector4d(0.26, 0.15, 0.46, 1),
+            mid:   Qt.vector4d(0.64, 0.44, 0.90, 1),
+            hi:    Qt.vector4d(0.95, 0.90, 1.00, 1),
+            petal: Qt.vector4d(0.85, 0.72, 1.00, 1)
+        },
+        frost: {
+            name: "White", swatch: "#e2efff",
+            low:   Qt.vector4d(0.42, 0.50, 0.68, 1),
+            mid:   Qt.vector4d(0.80, 0.88, 0.97, 1),
+            hi:    Qt.vector4d(1.00, 1.00, 1.00, 1),
+            petal: Qt.vector4d(0.96, 0.98, 1.00, 1)
+        }
+    })
+
     // Built-in fallback entries so the UI renders immediately without waiting for scan I/O
     function defaultBuiltInItems() {
+        const wfFp = builtInDir + "/ASCII-Waterfall.Anserin";
+        const wfPp = builtInDir + "/ascii-waterfall-preview.png";
         const koiFp = builtInDir + "/ASCII-KoiPond.Anserin";
         const koiPp = builtInDir + "/ascii-koipond-preview.png";
         const bhFp = builtInDir + "/ASCII-BlackHole.Anserin";
@@ -277,6 +340,17 @@ Scope {
         const scorpFp = builtInDir + "/ASCII-Scorpion.Anserin";
         const scorpPp = builtInDir + "/ascii-scorpion-preview.png";
         return [{
+            id: "ascii-waterfall",
+            name: "ASCII Waterfall",
+            engine: "ascii-waterfall",
+            fileName: "ASCII-Waterfall.Anserin",
+            filePath: wfFp,
+            previewPath: wfPp,
+            previewUrl: "file://" + wfPp,
+            accent: "#f49ac1",
+            defaults: waterfallDefaults,
+            builtIn: true
+        }, {
             id: "ascii-koipond",
             name: "ASCII Koi Pond",
             engine: "ascii-koipond",
@@ -406,7 +480,8 @@ Scope {
         const eng = it && it.engine ? String(it.engine) : "ascii-eye";
         const engineDefs = eng === "ascii-scorpion" ? scorpionDefaults
             : (eng === "ascii-blackhole" ? blackHoleDefaults
-            : (eng === "ascii-koipond" ? koiPondDefaults : eyeDefaults));
+            : (eng === "ascii-koipond" ? koiPondDefaults
+            : (eng === "ascii-waterfall" ? waterfallDefaults : eyeDefaults)));
         return Object.assign({}, engineDefs, it && it.defaults ? it.defaults : {});
     }
 
