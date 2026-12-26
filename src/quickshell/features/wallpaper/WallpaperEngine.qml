@@ -546,6 +546,7 @@ ShellRoot {
                                 const eng = AnserinWallpapers.engineFor(barWindow.pathA);
                                 if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
                                 if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
+                                if (eng === "ascii-koipond") return Qt.resolvedUrl("AsciiKoiPondWallpaper.qml");
                                 return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
                             }
                             onLoaded: {
@@ -610,6 +611,7 @@ ShellRoot {
                                 const eng = AnserinWallpapers.engineFor(barWindow.pathB);
                                 if (eng === "ascii-scorpion") return Qt.resolvedUrl("AsciiScorpionWallpaper.qml");
                                 if (eng === "ascii-blackhole") return Qt.resolvedUrl("AsciiBlackHoleWallpaper.qml");
+                                if (eng === "ascii-koipond") return Qt.resolvedUrl("AsciiKoiPondWallpaper.qml");
                                 return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
                             }
                             onLoaded: {
