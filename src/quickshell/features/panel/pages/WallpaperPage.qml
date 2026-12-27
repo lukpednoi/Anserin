@@ -81,6 +81,7 @@ Item {
         const rank = b => { const i = bucketOrder.indexOf(b); return i < 0 ? bucketOrder.length : i; };
         pics.sort((a, b) => rank(a.bucket) - rank(b.bucket) || a.filePath.localeCompare(b.filePath));
         vids.sort((a, b) => a.filePath.localeCompare(b.filePath));
+        Wallpaper.registerPosters(vids);
         items = pics.concat(vids);
         sync();
     }
@@ -116,22 +117,22 @@ Item {
         if (pendingPath !== "" || index < 0 || index >= shown.count) return;
         const it = shown.get(index);
         if (it.isAnserin) {
+            ThemeReveal.markHere();
             Wallpaper.setWallpaper("all", it.filePath, "");
-            if (it.poster !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") Matugen.generate(it.poster);
             Sounds.playSfx("reusables/clickbutton/click.wav");
             return;
         }
         pendingPath = it.filePath;
-        // as Select puts one on: the transition chosen in Theme (""), and the theme from it (a video's poster)
+        if (it.isVideo && it.poster !== "") Wallpaper.registerPoster(it.filePath, it.poster);
+        // Let Wallpaper.setWallpaper own Matugen + ThemeReveal once (avoids duplicate Matugen & mid-sweep ThemeReveal collision).
+        // Let onScreenWallpaperPathsChanged -> sync() swap rows cleanly underneath ThemeReveal instead of fighting capture.
+        ThemeReveal.markHere();
         Wallpaper.setWallpaper("all", it.filePath, "");
-        const themeFrom = it.isVideo ? it.poster : it.filePath;
-        if (themeFrom !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") Matugen.generate(themeFrom);
         pendingGuard.restart();
         Sounds.playSfx("reusables/clickbutton/click.wav");
-        shown.remove(index);
     }
     // the wallpaper never reported back (a file that would not load): let the list have it again
-    Timer { id: pendingGuard; interval: 4000; onTriggered: { page.pendingPath = ""; page.sync(); } }
+    Timer { id: pendingGuard; interval: 2500; onTriggered: { page.pendingPath = ""; page.sync(); } }
 
     // ---------- the colour squares ----------
     property string litColor: ""
@@ -273,7 +274,7 @@ Item {
                     source: rowItem.url
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: false
+                    cache: true
                     sourceSize.width: Math.max(1, tile.width)
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 200 } }

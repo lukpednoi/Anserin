@@ -68,11 +68,20 @@ Item {
 
     function syncBackdrop() {
         if (!root.showBackdrop) return;
-        const cur = root.stage ? root.stage.currentItem : null;
+        const cur = root.stage ? root.stage.itemForVirtual(root.stage.virtualPos) : null;
         const nextSrc = resolvePreviewSrc(cur);
         if (!nextSrc) return;
         if (nextSrc === lastBgSrc && (hasLockedBase || topFadeAnim.running || topOpacity > 0.0)) return;
         lastBgSrc = nextSrc;
+
+        // If we stepped back to the image already locked in bgBase, reveal it immediately without a stale fade.
+        if (hasLockedBase && bgBase.status === Image.Ready && bgBase.source.toString() === nextSrc) {
+            topFadeAnim.stop();
+            topOpacity = 0.0;
+            loadGen++;
+            fadingGen = loadGen;
+            return;
+        }
 
         // If a previous incoming image was already mostly faded in, lock it into the opaque base first
         if (topOpacity >= 0.60 && bgTop.status === Image.Ready && bgTop.source.toString() !== "") {
@@ -119,6 +128,7 @@ Item {
         enabled: root.stage !== null
         function onVirtualPosChanged() { root.syncBackdrop(); }
         function onDataRevChanged() { root.syncBackdrop(); }
+        function onCurrentItemChanged() { root.syncBackdrop(); }
         function onUserBrowsedChanged() {
             if (root.stage.userBrowsed) {
                 root.syncBackdrop();

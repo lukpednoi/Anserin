@@ -1429,6 +1429,7 @@ Item {
             videoProxyModel.clear();
             if (videoItems.length > 0) videoProxyModel.append(videoItems);
         }
+        if (videoItems.length > 0) Wallpaper.registerPosters(videoItems);
 
         if (window.currentFilter !== "Search" && window.currentFilter !== "Anserin") {
             window.selectCurrentWallpaperTabAndFocus();
@@ -1772,11 +1773,11 @@ Item {
         window.isModelChanging = false;
     }
 
-    Shortcut { sequence: "Left"; enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(-1) }
-    Shortcut { sequence: "Right"; enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(1) }
+    Shortcut { sequence: "Left"; enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !AnserinWallpapers.settingsOpen && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(-1) }
+    Shortcut { sequence: "Right"; enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !AnserinWallpapers.settingsOpen && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying; onActivated: window.stepToNextValidIndex(1) }
     Shortcut {
         sequence: "Return"
-        enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying
+        enabled: !window.useShortcutStage && !window.gridLayout && window.visible && !AnserinWallpapers.settingsOpen && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying
         onActivated: {
             if (window.activeView.currentIndex >= 0 && window.activeView.currentIndex < displayModel.count) {
                 let item = displayModel.get(window.activeView.currentIndex);
@@ -1786,7 +1787,7 @@ Item {
     }
     Shortcut {
         sequence: "F"
-        enabled: !window.useShortcutStage && window.visible && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying && window.currentFilter !== "Search"
+        enabled: !window.useShortcutStage && window.visible && !AnserinWallpapers.settingsOpen && !searchInput.hasFocus && !window.isScrollingBlocked && !window.isApplying && window.currentFilter !== "Search"
         onActivated: {
             if (window.activeView.currentIndex >= 0 && window.activeView.currentIndex < displayModel.count) {
                 let item = displayModel.get(window.activeView.currentIndex);
@@ -1794,8 +1795,8 @@ Item {
             }
         }
     }
-    Shortcut { sequence: "Tab"; enabled: !window.useShortcutStage && window.visible && !window.isApplying; onActivated: window.cycleFilter(1) }
-    Shortcut { sequence: "Backtab"; enabled: !window.useShortcutStage && window.visible && !window.isApplying; onActivated: window.cycleFilter(-1) }
+    Shortcut { sequence: "Tab"; enabled: !window.useShortcutStage && window.visible && !AnserinWallpapers.settingsOpen && !window.isApplying; onActivated: window.cycleFilter(1) }
+    Shortcut { sequence: "Backtab"; enabled: !window.useShortcutStage && window.visible && !AnserinWallpapers.settingsOpen && !window.isApplying; onActivated: window.cycleFilter(-1) }
 
     ListModel { id: localProxyModel }
     ListModel { id: videoProxyModel }

@@ -262,9 +262,13 @@ Item {
 
         if (root.isMatugenTheme()) {
             root.applyMatugenColors();
-            let wp = themeConfig.wallpaper || Config.getSetting("wallpaper", "");
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(wp, themeConfig.mode, themeConfig.schemeType);
+            let rawWp = themeConfig.wallpaper;
+            if (typeof rawWp !== "string" || rawWp.trim() === "") {
+                let legacyWp = Config.getSetting("wallpaper", "");
+                rawWp = (typeof legacyWp === "string") ? legacyWp : "";
+            }
+            if (rawWp !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
+                Matugen.generate(rawWp, themeConfig.mode, themeConfig.schemeType);
             }
             root._readInProgress = false;
         } else {
