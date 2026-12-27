@@ -29,7 +29,7 @@ PanelWindow {
         enabled: masterWindow.isVisible && !masterWindow.isClosing && masterWindow.openModalCount === 0 && !masterWindow.shortcutListening
         // Esc closes the Anserin wallpaper settings or lock screen's Select first, keeping the underlying panel open
         onActivated: {
-            if (anserinSettingsOverlay.active) AnserinWallpapers.closeSettings();
+            if (AnserinWallpapers.settingsOpen) AnserinWallpapers.closeSettings();
             else if (lockPicker.active) Wallpaper.closeLockPicker();
             else switchWidget("hidden", "");
         }
@@ -102,7 +102,7 @@ PanelWindow {
     property int openModalCount: 0
     property bool shortcutListening: false
     property bool pinnedByKey: false
-    readonly property bool needsPopupInput: lockPicker.active || anserinSettingsOverlay.active || openModalCount > 0
+    readonly property bool needsPopupInput: lockPicker.active || AnserinWallpapers.settingsOpen || openModalCount > 0
 
     readonly property bool hostEdgeTriggers: !masterWindow.isVisible && !ScreenEdges.modern && !Config.sessionLocked
         && !masterWindow.isFullscreenActive && !LauncherController.isVisible && !ClipboardController.isVisible
@@ -227,12 +227,39 @@ PanelWindow {
         }
     }
 
+    property real anserinOverlayAlpha: (AnserinWallpapers.settingsOpen && masterWindow.isVisible && !masterWindow.isClosing) ? 1.0 : 0.0
+    Behavior on anserinOverlayAlpha {
+        NumberAnimation {
+            duration: AnserinWallpapers.settingsOpen ? 200 : 220
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Connections {
+        target: AnserinWallpapers
+        function onSettingsOpenChanged() {
+            if (!AnserinWallpapers.settingsOpen && masterWindow.isVisible && !masterWindow.isClosing) {
+                Qt.callLater(() => {
+                    if (masterWindow.isVisible && !AnserinWallpapers.settingsOpen && widgetStack.currentItem) {
+                        widgetStack.currentItem.forceActiveFocus();
+                    }
+                });
+            }
+        }
+    }
+
     Loader {
         id: anserinSettingsOverlay
-        active: AnserinWallpapers.settingsOpen && masterWindow.isVisible && !masterWindow.isClosing
-        onActiveChanged: if (!active && AnserinWallpapers.settingsOpen) Qt.callLater(() => { if (!anserinSettingsOverlay.active && AnserinWallpapers.settingsOpen) AnserinWallpapers.closeSettings(); })
+        active: (AnserinWallpapers.settingsOpen || masterWindow.anserinOverlayAlpha > 0.002) && masterWindow.isVisible && !masterWindow.isClosing
+        onActiveChanged: {
+            if (!active && AnserinWallpapers.settingsOpen) {
+                Qt.callLater(() => { if (!anserinSettingsOverlay.active && AnserinWallpapers.settingsOpen) AnserinWallpapers.closeSettings(); });
+            }
+        }
         anchors.fill: parent
         z: 999
+        opacity: masterWindow.anserinOverlayAlpha
+        enabled: AnserinWallpapers.settingsOpen
         source: active ? Qt.resolvedUrl("features/wallpaper/AnserinWallpaperSettings.qml") : ""
     }
 
@@ -575,6 +602,7 @@ PanelWindow {
 
             Item {
                 id: contentStage
+                readonly property bool stageShown: masterWindow.isVisible && !AnserinWallpapers.settingsOpen
                 width: masterWindow._stageW
                 height: masterWindow._stageH
                 x: (animContainer.width - width) / 2
@@ -589,11 +617,12 @@ PanelWindow {
                     }
                 }
 
-                opacity: masterWindow.isVisible ? 1.0 : 0.0
+                opacity: contentStage.stageShown ? 1.0 : 0.0
                 visible: masterWindow.isVisible || opacity > 0
+                enabled: contentStage.stageShown
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: masterWindow.isVisible ? 200 : 140
+                        duration: contentStage.stageShown ? 180 : 180
                         easing.type: Easing.OutCubic
                     }
                 }

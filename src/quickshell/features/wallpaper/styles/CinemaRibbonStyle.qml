@@ -61,7 +61,7 @@ Item {
     function activeCardItem() { return cinemaScreen; }
 
     function syncScreen(animate) {
-        const cur = root.stage ? root.stage.currentItem : null;
+        const cur = root.stage ? root.stage.itemForVirtual(root.stage.virtualPos) : null;
         const nextSrc = cur ? String(cur.isVideo ? (cur.posterUrl || cur.thumbUrl || "") : (cur.thumbUrl || cur.fileUrl || "")) : "";
         if (!nextSrc || nextSrc === lastSrc) return;
         lastSrc = nextSrc;
@@ -98,6 +98,7 @@ Item {
         enabled: root.stage !== null
         function onVirtualPosChanged() { root.syncScreen(true); }
         function onDataRevChanged() { root.syncScreen(false); }
+        function onCurrentItemChanged() { root.syncScreen(false); }
     }
     Component.onCompleted: syncScreen(false)
 

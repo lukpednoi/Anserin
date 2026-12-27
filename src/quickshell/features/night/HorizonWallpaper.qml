@@ -44,7 +44,12 @@ Item {
     readonly property string heroUrl: {
         if (activeAnserinItem && activeAnserinItem.previewUrl) return activeAnserinItem.previewUrl;
         if (activeItem && activeItem.url) return activeItem.url;
-        if (activePath && !/\.(mp4|mkv|mov|webm)$/i.test(activePath) && !AnserinWallpapers.isAnserinPath(activePath)) return "file://" + activePath;
+        if (activePath && /\.(mp4|mkv|mov|webm)$/i.test(activePath)) {
+            const p = Wallpaper.posterPathFor(activePath);
+            if (p !== "") return "file://" + p;
+            return "file://" + Caching.getCacheDir("wallpaper") + "/current_wallpaper.png";
+        }
+        if (activePath && !AnserinWallpapers.isAnserinPath(activePath)) return "file://" + activePath;
         return "";
     }
     readonly property string heroName: {
@@ -109,6 +114,7 @@ Item {
         const rank = b => { const i = bucketOrder.indexOf(b); return i < 0 ? bucketOrder.length : i; };
         pics.sort((a, b) => rank(a.bucket) - rank(b.bucket) || a.filePath.localeCompare(b.filePath));
         vids.sort((a, b) => a.filePath.localeCompare(b.filePath));
+        Wallpaper.registerPosters(vids);
         items = pics.concat(vids);
         sync();
     }
@@ -139,20 +145,19 @@ Item {
         if (preview || pendingPath !== "" || index < 0 || index >= shown.count) return;
         const it = shown.get(index);
         if (it.isAnserin) {
+            ThemeReveal.markHere();
             Wallpaper.setWallpaper("all", it.filePath, "");
-            if (it.poster !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") Matugen.generate(it.poster);
             Sounds.playSfx("reusables/clickbutton/click.wav");
             return;
         }
         pendingPath = it.filePath;
+        if (it.isVideo && it.poster !== "") Wallpaper.registerPoster(it.filePath, it.poster);
+        ThemeReveal.markHere();
         Wallpaper.setWallpaper("all", it.filePath, "");
-        const themeFrom = it.isVideo ? it.poster : it.filePath;
-        if (themeFrom !== "" && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") Matugen.generate(themeFrom);
         pendingGuard.restart();
         Sounds.playSfx("reusables/clickbutton/click.wav");
-        shown.remove(index);
     }
-    Timer { id: pendingGuard; interval: 4000; onTriggered: { page.pendingPath = ""; page.sync(); } }
+    Timer { id: pendingGuard; interval: 2500; onTriggered: { page.pendingPath = ""; page.sync(); } }
 
     function bucketAtTop() {
         const i = grid.indexAt(12, grid.contentY + 12);

@@ -36,6 +36,71 @@ Item {
     property var engines: ({})
     property bool videoBridgeReady: false
     property string videoBridgeError: ""
+    property var _posterMap: ({})
+    property double _posterLastScanMs: 0
+
+    FileView {
+        id: posterIndexFile
+        path: Caching.getCacheDir("wallpaper") + "/current_index.json"
+        preload: false
+        blockAllReads: true
+        printErrors: false
+    }
+
+    function _refreshPosterMap() {
+        const now = Date.now();
+        if (now - root._posterLastScanMs < 2000) return;
+        root._posterLastScanMs = now;
+        try {
+            posterIndexFile.reload();
+            const raw = posterIndexFile.text();
+            if (!raw) return;
+            const items = JSON.parse(raw).items || [];
+            const next = Object.assign({}, root._posterMap);
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                if (!it || !it.filePath) continue;
+                const fp = String(it.filePath).trim();
+                const pp = String(it.posterPath || "").trim();
+                if (pp !== "") next[fp] = pp;
+            }
+            root._posterMap = next;
+        } catch (e) {}
+    }
+
+    function registerPoster(videoPath, posterPath) {
+        const vp = String(videoPath || "").replace(/^file:\/\//, "").trim();
+        const pp = String(posterPath || "").replace(/^file:\/\//, "").trim();
+        if (vp === "" || pp === "") return;
+        if (root._posterMap[vp] === pp) return;
+        const next = Object.assign({}, root._posterMap);
+        next[vp] = pp;
+        root._posterMap = next;
+    }
+
+    function registerPosters(entries) {
+        if (!entries || entries.length === undefined) return;
+        let next = null;
+        for (let i = 0; i < entries.length; i++) {
+            const it = entries[i];
+            if (!it) continue;
+            const vp = String(it.filePath || "").replace(/^file:\/\//, "").trim();
+            const pp = String(it.posterPath || it.poster || "").replace(/^file:\/\//, "").trim();
+            if (vp !== "" && pp !== "" && root._posterMap[vp] !== pp) {
+                if (!next) next = Object.assign({}, root._posterMap);
+                next[vp] = pp;
+            }
+        }
+        if (next) root._posterMap = next;
+    }
+
+    function posterPathFor(videoPath) {
+        const clean = String(videoPath || "").replace(/^file:\/\//, "").trim();
+        if (clean === "") return "";
+        if (root._posterMap[clean]) return String(root._posterMap[clean]);
+        root._refreshPosterMap();
+        return root._posterMap[clean] ? String(root._posterMap[clean]) : "";
+    }
 
     function shuffle(screen) {
         if (shuffleProcess.running) return;
@@ -96,9 +161,11 @@ Item {
         const isVid = /\.(mp4|mkv|mov|webm)$/i.test(clean);
         const isAnserin = AnserinWallpapers.isAnserinPath(clean);
         const matugen = Matugen.isMatugenTheme();
-        const matugenSrc = isAnserin ? AnserinWallpapers.previewPathFor(clean) : clean;
-        if (matugen && !isVid && matugenSrc !== "") Matugen.generate(matugenSrc);
-        ThemeReveal.run(emit, { wallpaper: true, colors: matugen, deferred: matugen && !isVid });
+        const vidPoster = isVid ? root.posterPathFor(clean) : "";
+        const matugenSrc = isAnserin ? AnserinWallpapers.previewPathFor(clean) : (isVid ? vidPoster : clean);
+        const hasImmediateColors = matugen && matugenSrc !== "";
+        if (hasImmediateColors) Matugen.generate(matugenSrc);
+        ThemeReveal.run(emit, { wallpaper: true, colors: matugen, deferred: hasImmediateColors });
     }
 
     function getWallpaper(screenName: string): string {

@@ -195,8 +195,8 @@ Item {
         return out;
     }
 
-    function generate(imagePath, mode, schemeType) {
-        if (!imagePath || imagePath.trim() === "") {
+    function generate(imagePath, mode, schemeType, force) {
+        if (typeof imagePath !== "string" || imagePath.trim() === "") {
             return false;
         }
         if (!root.isMatugenTheme()) {
@@ -207,8 +207,12 @@ Item {
         let themeConfig = Config.getSetting("theme", {});
         let selectedMode = mode || themeConfig.mode || "dark";
         let selectedType = schemeType || themeConfig.schemeType || "scheme-tonal-spot";
+        // Snapshot files (current_wallpaper*.png) are overwritten in place for different videos, so never skip by path.
+        let isMutableSnapshot = cleanPath.endsWith("/current_wallpaper.png") || cleanPath.indexOf("/current_wallpaper_") !== -1;
+        let mustRun = Boolean(force) || isMutableSnapshot;
 
-        if (root._hasGeneratedSuccessfully
+        if (!mustRun
+            && root._hasGeneratedSuccessfully
             && root._lastGeneratedReqType === "image"
             && root._lastGeneratedImagePath === cleanPath
             && root._lastGeneratedMode === selectedMode
@@ -218,21 +222,23 @@ Item {
         }
 
         if (root.isRunning) {
-            if (root._currentReqType === "image"
+            if (!mustRun
+                && root._currentReqType === "image"
                 && root._currentImagePath === cleanPath
                 && root._currentMode === selectedMode
                 && root._currentSchemeType === selectedType) {
                 root._pendingRequest = null;
                 return true;
             }
-            if (root._pendingRequest
+            if (!mustRun
+                && root._pendingRequest
                 && root._pendingRequest.type === "image"
                 && root._pendingRequest.imagePath === cleanPath
                 && root._pendingRequest.mode === selectedMode
                 && root._pendingRequest.schemeType === selectedType) {
                 return true;
             }
-            root._pendingRequest = { type: "image", imagePath: cleanPath, mode: selectedMode, schemeType: selectedType };
+            root._pendingRequest = { type: "image", imagePath: cleanPath, mode: selectedMode, schemeType: selectedType, force: mustRun };
             return false;
         }
 
@@ -355,7 +361,7 @@ Item {
                 root._pendingRequest = null;
 
                 let isRedundant = false;
-                if (success) {
+                if (success && !req.force) {
                     if (req.type === "image"
                         && root._lastGeneratedReqType === "image"
                         && root._lastGeneratedImagePath === req.imagePath

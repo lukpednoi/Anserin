@@ -39,9 +39,11 @@ ShellRoot {
                 property string originalFileName: ""
                 property int activeLayer: 0
                 property string pathA: ""
+                property string posterA: ""
                 property bool isVideoA: false
                 property bool isAnserinA: false
                 property string pathB: ""
+                property string posterB: ""
                 property bool isVideoB: false
                 property bool isAnserinB: false
                 property bool playbackPaused: false
@@ -91,14 +93,22 @@ ShellRoot {
                     return m && m.scale > 0 ? m.scale : 1;
                 }
                 // ThemeReveal waits for these before its circle sweeps: the new wallpaper is actually rendered on GPU.
-                // For live videos, waits until QVideoSink has a real non-zero decoded frame + 2 frames presented so
-                // ThemeReveal opens straight onto live moving video with ZERO black flash!
+                // For live videos (Option 1A): cached poster backs VideoOutput (0% black flash), and we wait up to
+                // ~300 ms for the first decoded video frame so fast videos open live immediately while heavy 4K videos
+                // sweep cleanly onto the crisp poster and swap straight into live video once decoded.
                 readonly property bool mediaReady: {
                     if (barWindow.isPreloading || barWindow.transitionProgress < 1.0) return false;
                     const vid = barWindow.activeLayer === 0 ? barWindow.isVideoA : barWindow.isVideoB;
                     if (vid) {
                         const ldr = barWindow.activeLayer === 0 ? videoLoaderA : videoLoaderB;
-                        return ldr.status === Loader.Ready && ldr.item !== null && ldr.item.frameRendered === true;
+                        if (ldr.status !== Loader.Ready || ldr.item === null) return false;
+                        if (ldr.item.frameRendered === true) return true;
+                        if (ldr.item.revealReady === true) {
+                            const poster = barWindow.activeLayer === 0 ? barWindow.posterA : barWindow.posterB;
+                            const img = barWindow.activeLayer === 0 ? imgA : imgB;
+                            return poster === "" || img.status !== Image.Loading;
+                        }
+                        return false;
                     }
                     const ans = barWindow.activeLayer === 0 ? barWindow.isAnserinA : barWindow.isAnserinB;
                     if (ans) {
@@ -158,7 +168,9 @@ ShellRoot {
                         if (screenName === "all" || screenName === barWindow.screen.name) {
                             barWindow.currentWallpaperPath = "";
                             barWindow.pathA = "";
+                            barWindow.posterA = "";
                             barWindow.pathB = "";
+                            barWindow.posterB = "";
                             barWindow.isVideoA = false;
                             barWindow.isAnserinA = false;
                             barWindow.isVideoB = false;
@@ -187,9 +199,17 @@ ShellRoot {
                                 barWindow.originalFileName = savedName;
                                 barWindow._loadNew(savedPath, false);
                                 if (barWindow.isVideo(savedPath)) {
-                                    videoSnapshotProcess.targetPath = savedPath;
-                                    videoSnapshotProcess.running = false;
-                                    videoSnapshotProcess.running = true;
+                                    const vidPoster = Wallpaper.posterPathFor(savedPath);
+                                    if (vidPoster !== "") {
+                                        Quickshell.execDetached(["bash", "-c",
+                                            "[ -f \"$1\" ] && cp -f \"$1\" \"$2.tmp.$$\" && mv -f \"$2.tmp.$$\" \"$2\" && cp -f \"$2\" \"$3.tmp.$$\" && mv -f \"$3.tmp.$$\" \"$3\"",
+                                            "_", vidPoster, barWindow.wpSnapshotPath, barWindow.wpMonitorSnapshotPath
+                                        ]);
+                                    } else {
+                                        videoSnapshotProcess.targetPath = savedPath;
+                                        videoSnapshotProcess.running = false;
+                                        videoSnapshotProcess.running = true;
+                                    }
                                 }
                                 if (savedName !== "") {
                                     let histFile = barWindow.wpCacheDir + "/history.txt";
@@ -236,7 +256,7 @@ ShellRoot {
                     ]
                     onExited: exitCode => {
                         if (exitCode === 0 && typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                            Matugen.generate(barWindow.wpSnapshotPath);
+                            Matugen.generate(barWindow.wpSnapshotPath, "", "", true);
                         }
                     }
                 }
@@ -287,11 +307,13 @@ ShellRoot {
                     if (barWindow.activeLayer === 0) {
                         barWindow.stopB();
                         barWindow.pathB = "";
+                        barWindow.posterB = "";
                         barWindow.isVideoB = false;
                         barWindow.isAnserinB = false;
                     } else {
                         barWindow.stopA();
                         barWindow.pathA = "";
+                        barWindow.posterA = "";
                         barWindow.isVideoA = false;
                         barWindow.isAnserinA = false;
                     }
@@ -315,6 +337,7 @@ ShellRoot {
                     let cleanPath = String(path).trim();
                     let vid = barWindow.isVideo(cleanPath);
                     let ans = barWindow.isAnserin(cleanPath);
+                    let vidPoster = vid ? Wallpaper.posterPathFor(cleanPath) : "";
 
                     let slash = cleanPath.lastIndexOf("/");
                     let filename = cleanPath.substring(slash + 1);
@@ -328,12 +351,14 @@ ShellRoot {
                         barWindow.isPreloading = false;
                         if (barWindow.activeLayer === 1) {
                             barWindow.pathA = cleanPath;
+                            barWindow.posterA = vidPoster;
                             barWindow.isVideoA = vid;
                             barWindow.isAnserinA = ans;
                             barWindow.activeLayer = 0;
                             if (vid) barWindow.playA();
                         } else {
                             barWindow.pathB = cleanPath;
+                            barWindow.posterB = vidPoster;
                             barWindow.isVideoB = vid;
                             barWindow.isAnserinB = ans;
                             barWindow.activeLayer = 1;
@@ -349,6 +374,7 @@ ShellRoot {
 
                     if (barWindow.activeLayer === 1) {
                         barWindow.pathA = cleanPath;
+                        barWindow.posterA = vidPoster;
                         barWindow.isVideoA = vid;
                         barWindow.isAnserinA = ans;
                         barWindow.activeLayer = 0;
@@ -360,6 +386,7 @@ ShellRoot {
                         }
                     } else {
                         barWindow.pathB = cleanPath;
+                        barWindow.posterB = vidPoster;
                         barWindow.isVideoB = vid;
                         barWindow.isAnserinB = ans;
                         barWindow.activeLayer = 1;
@@ -395,15 +422,16 @@ ShellRoot {
                     let histFile = wpCacheDir + "/history.txt";
                     let vid = barWindow.isVideo(cleanPath);
                     let ans = barWindow.isAnserin(cleanPath);
-                    let snapSrc = ans ? AnserinWallpapers.previewPathFor(cleanPath) : cleanPath;
+                    let vidPoster = vid ? Wallpaper.posterPathFor(cleanPath) : "";
+                    let snapSrc = ans ? AnserinWallpapers.previewPathFor(cleanPath) : (vid ? vidPoster : cleanPath);
                     let snapshotPath = barWindow.wpSnapshotPath;
                     let monSnapshotPath = barWindow.wpMonitorSnapshotPath;
                     Quickshell.execDetached(["bash", "-c",
                         "mkdir -p \"$1\""
                         + " && printf '%s' \"$2\" > \"$3\""
                         + " && printf '%s' \"$4\" > \"${3}_name\""
-                        + " && { [ ! -f \"$2\" ] || cp -f \"$2\" \"$5\"; }"
-                        + " && { [ \"$9\" = \"1\" ] || [ ! -f \"${10}\" ] || { cp -f \"${10}\" \"$6\" && cp -f \"${10}\" \"$7\"; }; }"
+                        + " && { [ \"$9\" = \"1\" ] || [ ! -f \"$2\" ] || cp -f \"$2\" \"$5\"; }"
+                        + " && { [ -z \"${10}\" ] || [ ! -f \"${10}\" ] || { cp -f \"${10}\" \"$6.tmp.$$\" && mv -f \"$6.tmp.$$\" \"$6\" && cp -f \"$6\" \"$7.tmp.$$\" && mv -f \"$7.tmp.$$\" \"$7\"; }; }"
                         + " && ( HIST=\"$8\"; if [ -f \"$HIST\" ]; then grep -v -F -x \"$4\" \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\n' \"$4\" | cat - \"$HIST.tmp\" > \"$HIST\"; rm -f \"$HIST.tmp\"; else printf '%s\n' \"$4\" > \"$HIST\"; fi )",
                         "_",
                         wpCopyDir,
@@ -418,16 +446,20 @@ ShellRoot {
                         snapSrc
                     ]);
 
-                    if (vid) {
+                    if (vid && vidPoster === "") {
+                        // Fallback for unindexed external video without cached poster
                         videoSnapshotProcess.targetPath = cleanPath;
                         videoSnapshotProcess.running = false;
                         videoSnapshotProcess.running = true;
-                    } else if (snapSrc !== "" && !ThemeReveal.covering) {
-                        // Outside ThemeReveal (e.g. direct IPC): still generate Matugen colours.
-                        // Under ThemeReveal.covering, Wallpaper.setWallpaper already triggered Matugen.generate once;
-                        // skipping the duplicate call avoids a second synchronous 112 KB JSON parse on the GUI thread.
-                        if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                            Matugen.generate(snapSrc);
+                    } else {
+                        videoSnapshotProcess.running = false;
+                        if (snapSrc !== "" && !ThemeReveal.covering) {
+                            // Outside ThemeReveal (e.g. direct IPC): still generate Matugen colours.
+                            // Under ThemeReveal.covering, Wallpaper.setWallpaper already triggered Matugen.generate once;
+                            // skipping the duplicate call avoids a second synchronous 112 KB JSON parse on the GUI thread.
+                            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
+                                Matugen.generate(snapSrc);
+                            }
                         }
                     }
 
@@ -471,11 +503,27 @@ ShellRoot {
                         id: vidWrapA
                         anchors.fill: parent
                         property bool frameRendered: false
+                        property bool revealReady: false
+                        function _armTimers() {
+                            presentDelayA.stop();
+                            vidWrapA.frameRendered = false;
+                            vidWrapA.revealReady = false;
+                            if (playerA.source.toString() !== "") {
+                                if (barWindow.posterA !== "") revealBudgetA.restart();
+                                else revealBudgetA.stop();
+                                fallbackReadyA.restart();
+                            } else {
+                                revealBudgetA.stop();
+                                fallbackReadyA.stop();
+                            }
+                        }
+                        Component.onCompleted: _armTimers()
                         function play() {
                             if (playerA.playbackState !== MediaPlayer.PlayingState) playerA.play();
                         }
                         function stop() {
                             presentDelayA.stop();
+                            revealBudgetA.stop();
                             fallbackReadyA.stop();
                             playerA.stop();
                         }
@@ -491,11 +539,25 @@ ShellRoot {
 
                         Timer {
                             id: presentDelayA
-                            interval: 48
+                            interval: 32
                             repeat: false
                             onTriggered: {
+                                revealBudgetA.stop();
                                 fallbackReadyA.stop();
                                 vidWrapA.frameRendered = true;
+                                vidWrapA.revealReady = true;
+                                if (barWindow.isPreloading && barWindow.activeLayer === 0) barWindow.triggerTransition();
+                            }
+                        }
+
+                        // Option 1A: when backed by cached poster, allow ThemeReveal to sweep after 300 ms
+                        // even if a heavy 4K video is still warming up (poster shows with 0% black flash).
+                        Timer {
+                            id: revealBudgetA
+                            interval: 300
+                            repeat: false
+                            onTriggered: {
+                                vidWrapA.revealReady = true;
                                 if (barWindow.isPreloading && barWindow.activeLayer === 0) barWindow.triggerTransition();
                             }
                         }
@@ -506,6 +568,7 @@ ShellRoot {
                             repeat: false
                             onTriggered: {
                                 vidWrapA.frameRendered = true;
+                                vidWrapA.revealReady = true;
                                 if (barWindow.isPreloading && barWindow.activeLayer === 0) barWindow.triggerTransition();
                             }
                         }
@@ -521,12 +584,7 @@ ShellRoot {
                             source: barWindow.isVideoA && barWindow.pathA ? "file://" + barWindow.pathA : ""
                             videoOutput: videoOutputA
                             loops: MediaPlayer.Infinite
-                            onSourceChanged: {
-                                presentDelayA.stop();
-                                vidWrapA.frameRendered = false;
-                                if (source.toString() !== "") fallbackReadyA.restart();
-                                else fallbackReadyA.stop();
-                            }
+                            onSourceChanged: vidWrapA._armTimers()
                             onPlaybackStateChanged: vidWrapA._checkReady()
                             onPositionChanged: (pos) => { if (pos > 0) vidWrapA._checkReady(); }
                             onMediaStatusChanged: {
@@ -540,6 +598,7 @@ ShellRoot {
                             id: videoOutputA
                             anchors.fill: parent
                             fillMode: VideoOutput.PreserveAspectCrop
+                            opacity: vidWrapA.frameRendered ? 1.0 : 0.001
                         }
                     }
                 }
@@ -550,11 +609,27 @@ ShellRoot {
                         id: vidWrapB
                         anchors.fill: parent
                         property bool frameRendered: false
+                        property bool revealReady: false
+                        function _armTimers() {
+                            presentDelayB.stop();
+                            vidWrapB.frameRendered = false;
+                            vidWrapB.revealReady = false;
+                            if (playerB.source.toString() !== "") {
+                                if (barWindow.posterB !== "") revealBudgetB.restart();
+                                else revealBudgetB.stop();
+                                fallbackReadyB.restart();
+                            } else {
+                                revealBudgetB.stop();
+                                fallbackReadyB.stop();
+                            }
+                        }
+                        Component.onCompleted: _armTimers()
                         function play() {
                             if (playerB.playbackState !== MediaPlayer.PlayingState) playerB.play();
                         }
                         function stop() {
                             presentDelayB.stop();
+                            revealBudgetB.stop();
                             fallbackReadyB.stop();
                             playerB.stop();
                         }
@@ -570,11 +645,23 @@ ShellRoot {
 
                         Timer {
                             id: presentDelayB
-                            interval: 48
+                            interval: 32
                             repeat: false
                             onTriggered: {
+                                revealBudgetB.stop();
                                 fallbackReadyB.stop();
                                 vidWrapB.frameRendered = true;
+                                vidWrapB.revealReady = true;
+                                if (barWindow.isPreloading && barWindow.activeLayer === 1) barWindow.triggerTransition();
+                            }
+                        }
+
+                        Timer {
+                            id: revealBudgetB
+                            interval: 300
+                            repeat: false
+                            onTriggered: {
+                                vidWrapB.revealReady = true;
                                 if (barWindow.isPreloading && barWindow.activeLayer === 1) barWindow.triggerTransition();
                             }
                         }
@@ -585,6 +672,7 @@ ShellRoot {
                             repeat: false
                             onTriggered: {
                                 vidWrapB.frameRendered = true;
+                                vidWrapB.revealReady = true;
                                 if (barWindow.isPreloading && barWindow.activeLayer === 1) barWindow.triggerTransition();
                             }
                         }
@@ -600,12 +688,7 @@ ShellRoot {
                             source: barWindow.isVideoB && barWindow.pathB ? "file://" + barWindow.pathB : ""
                             videoOutput: videoOutputB
                             loops: MediaPlayer.Infinite
-                            onSourceChanged: {
-                                presentDelayB.stop();
-                                vidWrapB.frameRendered = false;
-                                if (source.toString() !== "") fallbackReadyB.restart();
-                                else fallbackReadyB.stop();
-                            }
+                            onSourceChanged: vidWrapB._armTimers()
                             onPlaybackStateChanged: vidWrapB._checkReady()
                             onPositionChanged: (pos) => { if (pos > 0) vidWrapB._checkReady(); }
                             onMediaStatusChanged: {
@@ -619,6 +702,7 @@ ShellRoot {
                             id: videoOutputB
                             anchors.fill: parent
                             fillMode: VideoOutput.PreserveAspectCrop
+                            opacity: vidWrapB.frameRendered ? 1.0 : 0.001
                         }
                     }
                 }
@@ -644,16 +728,23 @@ ShellRoot {
                             return isIncoming ? p : 1.0 - p;
                         }
 
+                        readonly property bool showPosterA: barWindow.isVideoA && barWindow.posterA !== "" && !(videoLoaderA.item && videoLoaderA.item.frameRendered)
+
                         Image {
                             id: imgA
                             anchors.fill: parent
-                            source: !barWindow.isVideoA && !barWindow.isAnserinA && barWindow.pathA ? "file://" + barWindow.pathA : ""
+                            source: {
+                                if (barWindow.isAnserinA) return "";
+                                if (barWindow.isVideoA) return barWindow.posterA !== "" ? "file://" + barWindow.posterA : "";
+                                return barWindow.pathA ? "file://" + barWindow.pathA : "";
+                            }
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            visible: !barWindow.isVideoA && !barWindow.isAnserinA && barWindow.pathA !== ""
+                            smooth: true
+                            visible: (!barWindow.isVideoA && !barWindow.isAnserinA && barWindow.pathA !== "") || layerA.showPosterA
                             cache: true
-                            sourceSize.width: parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0
-                            sourceSize.height: parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0
+                            sourceSize.width: barWindow.isVideoA ? 0 : (parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0)
+                            sourceSize.height: barWindow.isVideoA ? 0 : (parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0)
                         }
 
                         Loader {
@@ -711,16 +802,23 @@ ShellRoot {
                             return isIncoming ? p : 1.0 - p;
                         }
 
+                        readonly property bool showPosterB: barWindow.isVideoB && barWindow.posterB !== "" && !(videoLoaderB.item && videoLoaderB.item.frameRendered)
+
                         Image {
                             id: imgB
                             anchors.fill: parent
-                            source: !barWindow.isVideoB && !barWindow.isAnserinB && barWindow.pathB ? "file://" + barWindow.pathB : ""
+                            source: {
+                                if (barWindow.isAnserinB) return "";
+                                if (barWindow.isVideoB) return barWindow.posterB !== "" ? "file://" + barWindow.posterB : "";
+                                return barWindow.pathB ? "file://" + barWindow.pathB : "";
+                            }
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            visible: !barWindow.isVideoB && !barWindow.isAnserinB && barWindow.pathB !== ""
+                            smooth: true
+                            visible: (!barWindow.isVideoB && !barWindow.isAnserinB && barWindow.pathB !== "") || layerB.showPosterB
                             cache: true
-                            sourceSize.width: parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0
-                            sourceSize.height: parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0
+                            sourceSize.width: barWindow.isVideoB ? 0 : (parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0)
+                            sourceSize.height: barWindow.isVideoB ? 0 : (parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0)
                         }
 
                         Loader {

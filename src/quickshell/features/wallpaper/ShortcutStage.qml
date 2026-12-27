@@ -81,6 +81,7 @@ Item {
 
     function openSettings(fileName) {
         if (!hostWin || !fileName) return;
+        stopVideoPreview();
         hostWin.openAnserinSettings(fileName);
     }
 
@@ -598,20 +599,21 @@ Item {
     }
 
     // Keyboard navigation
-    Shortcut { sequence: "Left";   enabled: stageRoot.stageOpen; onActivated: stageRoot.step(-1) }
-    Shortcut { sequence: "Right";  enabled: stageRoot.stageOpen; onActivated: stageRoot.step(1) }
-    Shortcut { sequence: "A";      enabled: stageRoot.stageOpen; onActivated: stageRoot.step(-1) }
-    Shortcut { sequence: "D";      enabled: stageRoot.stageOpen; onActivated: stageRoot.step(1) }
-    Shortcut { sequence: "Return"; enabled: stageRoot.stageOpen; onActivated: stageRoot.applyCurrent() }
-    Shortcut { sequence: "Space";  enabled: stageRoot.stageOpen; onActivated: stageRoot.applyCurrent() }
+    readonly property bool shortcutsActive: stageRoot.stageOpen && !AnserinWallpapers.settingsOpen
+    Shortcut { sequence: "Left";   enabled: stageRoot.shortcutsActive; onActivated: stageRoot.step(-1) }
+    Shortcut { sequence: "Right";  enabled: stageRoot.shortcutsActive; onActivated: stageRoot.step(1) }
+    Shortcut { sequence: "A";      enabled: stageRoot.shortcutsActive; onActivated: stageRoot.step(-1) }
+    Shortcut { sequence: "D";      enabled: stageRoot.shortcutsActive; onActivated: stageRoot.step(1) }
+    Shortcut { sequence: "Return"; enabled: stageRoot.shortcutsActive; onActivated: stageRoot.applyCurrent() }
+    Shortcut { sequence: "Space";  enabled: stageRoot.shortcutsActive; onActivated: stageRoot.applyCurrent() }
     Shortcut {
         sequence: "F"
-        enabled: stageRoot.stageOpen && stageRoot.currentItem !== null
+        enabled: stageRoot.shortcutsActive && stageRoot.currentItem !== null
         onActivated: stageRoot.toggleFavorite(stageRoot.currentItem.fileName)
     }
     Shortcut {
         sequence: "Tab"
-        enabled: stageRoot.stageOpen
+        enabled: stageRoot.shortcutsActive
         onActivated: {
             const ids = ["Images", "Video", "Anserin", "Fav"];
             const next = (ids.indexOf(stageRoot.category) + 1) % ids.length;
@@ -620,10 +622,10 @@ Item {
     }
     Shortcut {
         sequence: "Backtab"
-        enabled: stageRoot.stageOpen
+        enabled: stageRoot.shortcutsActive
         onActivated: {
             const ids = ["Images", "Video", "Anserin", "Fav"];
-            const prev = (ids.indexOf(stageRoot.category) + ids.length - 1) % ids.length;
+            const prev = (ids.indexOf(stageRoot.category) - 1 + ids.length) % ids.length;
             stageRoot.setCategory(ids[prev]);
         }
     }

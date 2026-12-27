@@ -61,8 +61,6 @@ Item {
         z: -2
         color: "#06080f"
         visible: !win.isCurrentWallpaper && win.targetPath !== ""
-        opacity: visible ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
         AnserinLivePreview {
             anchors.fill: parent
@@ -99,6 +97,7 @@ Item {
             border.width: 1
             border.color: Qt.alpha(win.accentCol, 0.35)
             clip: true
+            transform: Translate { x: (1.0 - (win.parent ? win.parent.opacity : 1.0)) * win.s(18) }
 
             WallpaperBlur {
                 id: cardGlass
@@ -188,48 +187,6 @@ Item {
                                     Sounds.playSfx("reusables/clickbutton/click.wav");
                                     win.closeMe();
                                 }
-                            }
-                        }
-                    }
-
-                    // ---------- Active / Apply bar ----------
-                    Rectangle {
-                        width: parent.width
-                        height: win.s(36)
-                        radius: win.s(10)
-                        color: win.isCurrentWallpaper ? Qt.alpha(win.accentCol, 0.14) : (applyMa.containsMouse ? ThemeBackend.mauve : ThemeBackend.surface0)
-                        border.width: 1
-                        border.color: win.isCurrentWallpaper ? Qt.alpha(win.accentCol, 0.45) : ThemeBackend.surface1
-                        Behavior on color { ColorAnimation { duration: 150 } }
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: win.s(7)
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: win.s(7); height: width; radius: width / 2
-                                color: win.isCurrentWallpaper ? win.accentCol : ThemeBackend.subtext0
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: win.isCurrentWallpaper ? "Active on desktop" : "Apply as wallpaper"
-                                font.family: ThemeBackend.fontFamily
-                                font.pixelSize: Math.round(win.s(12))
-                                font.weight: Font.Medium
-                                color: !win.isCurrentWallpaper && applyMa.containsMouse ? ThemeBackend.crust : ThemeBackend.text
-                            }
-                        }
-
-                        MouseArea {
-                            id: applyMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: !win.isCurrentWallpaper && win.targetPath !== ""
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: {
-                                Sounds.playSfx("reusables/clickbutton/click.wav");
-                                ThemeReveal.markHere();
-                                Wallpaper.setWallpaper("all", win.targetPath, "");
                             }
                         }
                     }

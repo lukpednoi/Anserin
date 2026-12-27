@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell.Io
 import Quickshell.Widgets
 import "../../../"
 
-// The current wallpaper (still images, or the preview cover for *.Anserin special wallpapers), blurred,
-// filling the page and drifting a little with the pointer, darkened toward the bottom so text stays readable.
+// The current wallpaper (still images, video still posters/snapshots, or preview covers for *.Anserin wallpapers),
+// blurred, filling the page and drifting a little with the pointer, darkened toward the bottom so text stays readable.
 // `px` / `py` (-1..1) let content drift along with it.
 ClippingRectangle {
     id: frame
@@ -15,14 +16,34 @@ ClippingRectangle {
 
     property string path: ""
     property bool isAnserinCover: false
+    property bool isVideoStill: false
+    property bool watchingSnapshot: false
+    property int snapRev: 0
+    readonly property string snapshotPath: Caching.getCacheDir("wallpaper") + (screenName !== "" ? "/current_wallpaper_" + screenName + ".png" : "/current_wallpaper.png")
+
     function refresh() {
         const raw = Wallpaper.getWallpaperPath(screenName);
         if (AnserinWallpapers.isAnserinPath(raw)) {
             const cover = AnserinWallpapers.previewPathFor(raw);
             isAnserinCover = true;
+            isVideoStill = false;
+            watchingSnapshot = false;
             path = cover ? "file://" + cover : "";
+        } else if (/\.(mp4|mkv|mov|webm)$/i.test(raw)) {
+            const poster = Wallpaper.posterPathFor(raw);
+            isAnserinCover = false;
+            isVideoStill = true;
+            if (poster !== "") {
+                watchingSnapshot = false;
+                path = "file://" + poster;
+            } else {
+                watchingSnapshot = true;
+                path = "file://" + snapshotPath + "?rev=" + snapRev;
+            }
         } else {
             isAnserinCover = false;
+            isVideoStill = false;
+            watchingSnapshot = false;
             path = /\.(jpe?g|png|webp|bmp)$/i.test(raw) ? "file://" + raw : "";
         }
     }
@@ -39,6 +60,15 @@ ClippingRectangle {
         function onItemsChanged() {
             if (frame.isAnserinCover || AnserinWallpapers.isAnserinPath(Wallpaper.getWallpaperPath(frame.screenName)))
                 frame.refresh();
+        }
+    }
+    FileView {
+        path: (frame.visible && frame.watchingSnapshot) ? frame.snapshotPath : ""
+        watchChanges: frame.visible && frame.watchingSnapshot
+        printErrors: false
+        onFileChanged: {
+            frame.snapRev++;
+            frame.refresh();
         }
     }
 
