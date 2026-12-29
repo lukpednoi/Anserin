@@ -3,14 +3,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.5.6-4dabf7" alt="version v0.5.6" />
   <img src="https://img.shields.io/badge/Hyprland-0.56%2B-38bdf8" alt="Hyprland 0.56+" />
   <img src="https://img.shields.io/badge/Quickshell-Qt%206-51cf66" alt="Quickshell Qt 6" />
   <img src="https://img.shields.io/badge/Arch%20Linux-supported-1793d1" alt="Arch Linux supported" />
   <img src="https://img.shields.io/badge/license-AGPL--3.0-f59f00" alt="license AGPL-3.0" />
 </p>
-
-<p align="center"><a href="#preview">Preview</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#wallpapers">Wallpapers</a> · <a href="#my-team">Team</a> · <a href="#team-workflow">Workflow</a></p>
 
 ---
 
@@ -119,7 +116,7 @@ Where everything comes from and what was changed: **[CREDITS.md](CREDITS.md)**
 <table>
   <tr>
     <td align="center"><a href="https://github.com/lukpednoi"><img src="docs/made-by/lukpednoi.png" width="56" alt="lukpednoi" /></a><br /><a href="https://github.com/lukpednoi"><b>lukpednoi</b></a></td>
-    <td align="center"><img src="docs/made-by/claude.png" width="56" alt="Claude" /><br /><b>Claude</b><br /><code>Opus 5.5 High</code></td>
-    <td align="center"><img src="docs/made-by/antigravity.png" width="56" alt="Antigravity" /><br /><b>Antigravity</b><br /><code>Neon High</code></td>
+    <td align="center"><img src="docs/made-by/claude.png" width="56" alt="Claude" /><br /><b>Claude</b><br /><code>Opus</code></td>
+    <td align="center"><img src="docs/made-by/antigravity.png" width="56" alt="Antigravity" /><br /><b>Antigravity</b><br /><code>Neon</code></td>
   </tr>
 </table>
