@@ -178,10 +178,11 @@ Column {
             width: parent.width
             styles: page.wallpaperStyleList
             current: page.currentWallpaperStyle
-            previewHeight: 140
+            previewHeight: Math.max(180, Math.round(width * 9 / 16))
+            fullBleed: true
             active: page.visible
             faceFor: function(id) { return Qt.resolvedUrl("../WallpaperStylePreview.qml"); }
-            widgetFor: function(id) { return { styleId: id }; }
+            widgetFor: function(id) { return { styleId: id, active: page.visible }; }
             onPicked: (id) => { page.setWallpaperStyle(id); page.app.sfx.playSwitch(); }
         }
     }

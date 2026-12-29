@@ -1,180 +1,247 @@
 import QtQuick
+import Qt.labs.folderlistmodel
+import Quickshell
+import Quickshell.Widgets
 import "../../../"
 
-// Lightweight pure-GPU miniature live preview of all 6 Wallpaper Shortcut styles
-// for Control Center -> Desktop (PanelPage.qml via ModuleStyleCards).
-// Zero timers, zero heavy decodes, enabled: false so wheel scroll always passes through.
+// Real live miniature preview of all 6 Wallpaper Shortcut styles for Control Center -> Desktop
+// (PanelPage.qml via ModuleStyleCards). Loads ONLY the single active style component from
+// features/wallpaper/styles/ at 1280x720 scaled down, fed by up to 7 real wallpapers from the
+// user's wallpaper directory at thumbnail decode scale. Zero timers, zero video, released on close.
 Item {
     id: root
     property var widget: null   // { styleId: "triwing" | "orbital" | "vinyl" | "fan" | "cinema" | "stack" }
 
-    implicitWidth: 340
-    implicitHeight: 132
+    implicitWidth: 448
+    implicitHeight: 252
     width: implicitWidth
     height: implicitHeight
 
     readonly property string sid: (widget && widget.styleId) ? String(widget.styleId) : "triwing"
-    readonly property color cAccent: ThemeBackend.mauve
-    readonly property color cAccent2: ThemeBackend.peach
-    readonly property color cCard: ThemeBackend.surface1
-    readonly property color cCardDark: ThemeBackend.surface0
-    readonly property color cLine: Qt.rgba(ThemeBackend.text.r, ThemeBackend.text.g, ThemeBackend.text.b, 0.22)
+    readonly property bool isActive: visible && (!widget || widget.active !== false)
+    readonly property string primaryMonitor: (Quickshell.cursorScreen && Quickshell.cursorScreen.name)
+        ? Quickshell.cursorScreen.name
+        : (Quickshell.screens.length ? Quickshell.screens[0].name : "")
 
-    // 1. Tri-Wing (Center 16:9 + Left/Right 50° half-turned wings)
-    Item {
-        anchors.fill: parent
-        visible: root.sid === "triwing"
-
-        Rectangle {
-            width: 54; height: 64; radius: 7; x: 48; y: 34
-            color: root.cCardDark; border.width: 1; border.color: root.cLine
-            transform: Rotation { axis { x: 0; y: 1; z: 0 } origin.x: 54; origin.y: 32; angle: -48 }
-        }
-        Rectangle {
-            width: 54; height: 64; radius: 7; x: 238; y: 34
-            color: root.cCardDark; border.width: 1; border.color: root.cLine
-            transform: Rotation { axis { x: 0; y: 1; z: 0 } origin.x: 0; origin.y: 32; angle: 48 }
-        }
-        Rectangle {
-            width: 118; height: 68; radius: 9; anchors.centerIn: parent
-            border.width: 1.5; border.color: root.cAccent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.alpha(root.cAccent, 0.36) }
-                GradientStop { position: 1.0; color: root.cCard }
-            }
-        }
+    readonly property string wallDir: {
+        const d = Config.getSetting("wallpaperDir", "")
+            || Config.getSetting("wallpaper_dir", "")
+            || Quickshell.env("WALLPAPER_DIR")
+            || (Quickshell.env("HOME") + "/Pictures/Wallpapers");
+        return String(d || "");
     }
 
-    // 2. Half-Orbital (Full-bleed left + Right-Edge 180° semi-disc with curved cards & 4 icons)
-    Item {
-        anchors.fill: parent
-        visible: root.sid === "orbital"
-        clip: true
-
-        Rectangle {
-            anchors.fill: parent; radius: 10
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Qt.alpha(root.cAccent, 0.22) }
-                GradientStop { position: 1.0; color: Qt.alpha(root.cCardDark, 0.85) }
-            }
+    readonly property string currentBackdropPath: {
+        const p = Wallpaper.getWallpaperPath(primaryMonitor);
+        if (!p || /\.(mp4|mkv|mov|webm)$/i.test(p) || p.indexOf("000_") !== -1) {
+            return Caching.getCacheDir("wallpaper") + "/current_wallpaper.png";
         }
-        // Bottom-left title bar stand-in
-        Rectangle { x: 16; y: 92; width: 92; height: 11; radius: 5; color: Qt.alpha(ThemeBackend.text, 0.82) }
-        Rectangle { x: 16; y: 108; width: 46; height: 6; radius: 3; color: root.cAccent }
-
-        // Right-edge half-circle dial
-        Rectangle {
-            x: root.width - 74; y: -8; width: 148; height: 148; radius: 74
-            color: Qt.rgba(0, 0, 0, 0.42); border.width: 1; border.color: root.cLine
-        }
-        // Orbiting mini cards
-        Rectangle { x: 248; y: 14; width: 32; height: 20; radius: 4; rotation: 22; color: root.cCardDark; border.width: 1; border.color: root.cLine }
-        Rectangle { x: 230; y: 53; width: 42; height: 26; radius: 5; color: Qt.alpha(root.cAccent, 0.42); border.width: 1.5; border.color: root.cAccent }
-        Rectangle { x: 248; y: 98; width: 32; height: 20; radius: 4; rotation: -22; color: root.cCardDark; border.width: 1; border.color: root.cLine }
-        // Inner category hub
-        Rectangle {
-            x: root.width - 36; y: 30; width: 72; height: 72; radius: 36
-            color: root.cCardDark; border.width: 1; border.color: Qt.alpha(root.cAccent, 0.5)
-        }
-        Rectangle { x: 311; y: 48; width: 8; height: 8; radius: 4; color: root.cAccent }
-        Rectangle { x: 307; y: 62; width: 8; height: 8; radius: 4; color: root.cLine }
-        Rectangle { x: 311; y: 76; width: 8; height: 8; radius: 4; color: root.cLine }
+        return p;
     }
 
-    // 3. Vinyl Deck (3D sleeve stack + peeking spinning disc + tonearm)
-    Item {
-        anchors.fill: parent
-        visible: root.sid === "vinyl"
-
-        // Peeking vinyl disc
-        Rectangle {
-            x: 184; y: 26; width: 80; height: 80; radius: 40
-            color: "#12151e"; border.width: 1.5; border.color: root.cLine
-            Rectangle { anchors.centerIn: parent; width: 32; height: 32; radius: 16; color: Qt.alpha(root.cAccent, 0.55); border.width: 1.2; border.color: root.cAccent }
-            Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: "#0b0d12" }
-        }
-        // Tonearm
-        Rectangle { x: 256; y: 24; width: 3; height: 48; radius: 1.5; rotation: 22; color: root.cAccent }
-        // Stacked sleeves
-        Rectangle { x: 76; y: 34; width: 98; height: 68; radius: 8; color: root.cCardDark; opacity: 0.45; border.width: 1; border.color: root.cLine }
-        Rectangle { x: 94; y: 31; width: 102; height: 72; radius: 8; color: root.cCardDark; opacity: 0.72; border.width: 1; border.color: root.cLine }
-        Rectangle {
-            x: 112; y: 27; width: 108; height: 78; radius: 9
-            border.width: 1.5; border.color: root.cAccent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.alpha(root.cAccent, 0.36) }
-                GradientStop { position: 1.0; color: root.cCard }
-            }
-        }
+    function toFileUrl(p) {
+        if (!p) return "";
+        const s = String(p);
+        if (s.startsWith("file://")) return s;
+        return "file://" + s.split("/").map(seg => encodeURIComponent(seg)).join("/");
     }
 
-    // 4. Card Fan (Fanned poker hand + popped center hero card)
-    Item {
-        anchors.fill: parent
-        visible: root.sid === "fan"
-
-        Rectangle { x: 60;  y: 62; width: 72; height: 44; radius: 7; rotation: -22; color: root.cCardDark; opacity: 0.65; border.width: 1; border.color: root.cLine }
-        Rectangle { x: 96;  y: 52; width: 76; height: 46; radius: 7; rotation: -11; color: root.cCardDark; opacity: 0.85; border.width: 1; border.color: root.cLine }
-        Rectangle { x: 208; y: 62; width: 72; height: 44; radius: 7; rotation: 22;  color: root.cCardDark; opacity: 0.65; border.width: 1; border.color: root.cLine }
-        Rectangle { x: 168; y: 52; width: 76; height: 46; radius: 7; rotation: 11;  color: root.cCardDark; opacity: 0.85; border.width: 1; border.color: root.cLine }
-        Rectangle {
-            x: 118; y: 16; width: 104; height: 62; radius: 9; z: 5
-            border.width: 1.5; border.color: root.cAccent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.alpha(root.cAccent, 0.40) }
-                GradientStop { position: 1.0; color: root.cCard }
-            }
-        }
+    function cleanTitle(fileName) {
+        return String(fileName || "")
+            .replace(/\.[^.]+$/, "")
+            .replace(/[_-]+/g, " ")
+            .trim() || "Wallpaper";
     }
 
-    // 5. Cinema Ribbon (Upper IMAX screen + Ambilight + 35mm sprocket strip below)
-    Item {
-        anchors.fill: parent
-        visible: root.sid === "cinema"
+    function styleUrlFor(id) {
+        if (id === "orbital") return Qt.resolvedUrl("../../wallpaper/styles/HalfOrbitalStyle.qml");
+        if (id === "vinyl")   return Qt.resolvedUrl("../../wallpaper/styles/VinylDeckStyle.qml");
+        if (id === "fan")     return Qt.resolvedUrl("../../wallpaper/styles/CardFanStyle.qml");
+        if (id === "cinema")  return Qt.resolvedUrl("../../wallpaper/styles/CinemaRibbonStyle.qml");
+        if (id === "stack")   return Qt.resolvedUrl("../../wallpaper/styles/StackTossStyle.qml");
+        return Qt.resolvedUrl("../../wallpaper/styles/TriWingStyle.qml");
+    }
 
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 10; width: 128; height: 68; radius: 9
-            border.width: 1.5; border.color: root.cAccent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.alpha(root.cAccent, 0.36) }
-                GradientStop { position: 1.0; color: root.cCard }
+    property var previewItems: []
+
+    function rebuildItems() {
+        const list = [];
+        const seen = {};
+
+        function pushPath(fullPath, fileName) {
+            if (!fullPath || seen[fullPath] || list.length >= 7) return;
+            seen[fullPath] = true;
+            const url = toFileUrl(fullPath);
+            const name = fileName || String(fullPath).split("/").pop() || "Wallpaper";
+            list.push({
+                fileName: name,
+                title: cleanTitle(name),
+                filePath: fullPath,
+                fileUrl: url,
+                thumbUrl: url,
+                fullUrl: url,
+                posterUrl: url,
+                isVideo: false,
+                isAnserin: false
+            });
+        }
+
+        // Put the user's current live wallpaper in the hero center slot first
+        if (currentBackdropPath) {
+            pushPath(currentBackdropPath, String(currentBackdropPath).split("/").pop());
+        }
+
+        // Fill remaining slots with real images from the user's wallpaper directory
+        if (wallFolder.status === FolderListModel.Ready) {
+            for (let i = 0; i < wallFolder.count && list.length < 7; i++) {
+                const fPath = String(wallFolder.get(i, "filePath") || "");
+                const fName = String(wallFolder.get(i, "fileName") || "");
+                if (fPath) pushPath(fPath, fName);
             }
         }
-        // 35mm Film Rail
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 88; width: 296; height: 34; radius: 8
-            color: Qt.rgba(0, 0, 0, 0.42); border.width: 1; border.color: root.cLine
-            Row {
-                anchors.centerIn: parent; spacing: 8
-                Repeater {
-                    model: 5
-                    Rectangle {
-                        required property int index
-                        width: index === 2 ? 44 : 36; height: index === 2 ? 22 : 18; radius: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: index === 2 ? Qt.alpha(root.cAccent, 0.42) : root.cCardDark
-                        border.width: index === 2 ? 1.5 : 1
-                        border.color: index === 2 ? root.cAccent : root.cLine
+
+        // Fallback to cached thumbnails if user has fewer than 5 local images
+        if (list.length < 5 && thumbFolder.status === FolderListModel.Ready) {
+            for (let j = 0; j < thumbFolder.count && list.length < 7; j++) {
+                const tPath = String(thumbFolder.get(j, "filePath") || "");
+                const tName = String(thumbFolder.get(j, "fileName") || "");
+                if (tPath) pushPath(tPath, tName);
+            }
+        }
+
+        previewItems = list;
+        previewStage.dataRev++;
+    }
+
+    FolderListModel {
+        id: wallFolder
+        folder: root.isActive && root.wallDir ? root.toFileUrl(root.wallDir) : ""
+        nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.avif", "*.bmp"]
+        showDirs: false
+        onStatusChanged: if (status === FolderListModel.Ready) root.rebuildItems()
+        onCountChanged: if (status === FolderListModel.Ready) root.rebuildItems()
+    }
+
+    FolderListModel {
+        id: thumbFolder
+        folder: (root.isActive && root.previewItems.length < 5)
+            ? root.toFileUrl(Caching.getCacheDir("thumbnails") + "/large")
+            : ""
+        nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp"]
+        showDirs: false
+        onStatusChanged: if (status === FolderListModel.Ready) root.rebuildItems()
+    }
+
+    Component.onCompleted: rebuildItems()
+    onCurrentBackdropPathChanged: if (isActive) rebuildItems()
+    onIsActiveChanged: if (isActive && previewItems.length === 0) rebuildItems()
+
+    // Lightweight read-only stage contract matching ShortcutStage.qml for all 6 real styles
+    QtObject {
+        id: previewStage
+        readonly property var hostWin: null
+        readonly property bool active: root.isActive
+        readonly property string styleId: root.sid
+        readonly property real openProgress: 1.0
+        readonly property string category: "Images"
+        readonly property string colorFilter: ""
+        readonly property bool colorFilterSupported: true
+        readonly property bool isLight: ThemeBackend.base.r * 0.299 + ThemeBackend.base.g * 0.587 + ThemeBackend.base.b * 0.114 > 0.5
+        readonly property real pixelScale: 0.45
+        readonly property string playingFileName: ""
+        readonly property bool userBrowsed: true
+        readonly property int virtualPos: 0
+        readonly property int lastStepDir: 0
+        property int dataRev: 0
+
+        readonly property var items: root.previewItems
+        readonly property int itemCount: items ? items.length : 0
+        readonly property int activeIndex: itemCount > 0 ? 0 : -1
+        readonly property var currentItem: itemCount > 0 ? items[0] : null
+        readonly property var categoryDefs: [
+            { id: "Images",  label: "Images",  icon: "󰋩" },
+            { id: "Video",   label: "Video",   icon: "󰐊" },
+            { id: "Anserin", label: "Anserin", icon: "󰓎" },
+            { id: "Fav",     label: "Fav",     icon: "󰋑" }
+        ]
+
+        function s(v) { return v; }
+        function itemForVirtual(vIndex) {
+            const n = itemCount;
+            if (n <= 0) return null;
+            const idx = ((vIndex % n) + n) % n;
+            return items[idx] || null;
+        }
+        function isFavorite(fileName) { return false; }
+        function toggleFavorite(fileName) {}
+        function openSettings(fileName) {}
+        function toggleVideoFor(item, videoOutput) {}
+        function applyFromItem(item, sourceItem) {}
+        function step(delta) {}
+        function setCategory(cat) {}
+        function pickColor(name) {}
+    }
+
+    ClippingRectangle {
+        id: frame
+        anchors.fill: parent
+        radius: 13
+        color: "#090b12"
+
+        // Scaled 1280x720 real desktop + real Wallpaper Switcher style overlay
+        Item {
+            id: virtualDesktop
+            width: 1280
+            height: 720
+            transformOrigin: Item.TopLeft
+            scale: frame.width / 1280
+            enabled: false
+
+            // Real current desktop wallpaper backdrop (gives authentic look for every style)
+            Image {
+                anchors.fill: parent
+                source: root.isActive && root.currentBackdropPath ? root.toFileUrl(root.currentBackdropPath) : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: true
+                sourceSize.width: 480
+                sourceSize.height: 270
+            }
+
+            // Subtle dark overlay scrim matching ShortcutStage (Half-Orbital paints its own backdrop)
+            Rectangle {
+                anchors.fill: parent
+                visible: root.sid !== "orbital"
+                color: Qt.rgba(0.03, 0.04, 0.07, 0.56)
+            }
+
+            // Real style component loaded strictly on demand (1 at a time)
+            Loader {
+                id: styleLoader
+                anchors.fill: parent
+                active: root.isActive && root.previewItems.length > 0
+                asynchronous: false
+                onActiveChanged: if (!active) setSource("")
+                Component.onCompleted: syncStyle()
+                function syncStyle() {
+                    if (!root.isActive || root.previewItems.length === 0) {
+                        setSource("");
+                        return;
                     }
+                    const u = root.styleUrlFor(root.sid);
+                    if (source !== u) setSource(u, { stage: previewStage });
                 }
             }
-        }
-    }
 
-    // 6. Stack Toss (Centered 3D deck with staggered cards underneath)
-    Item {
-        anchors.fill: parent
-        visible: root.sid === "stack"
-
-        Rectangle { x: 112; y: 38; width: 114; height: 66; radius: 9; rotation: -6; color: root.cCardDark; opacity: 0.55; border.width: 1; border.color: root.cLine }
-        Rectangle { x: 120; y: 34; width: 114; height: 66; radius: 9; rotation: 5;  color: root.cCardDark; opacity: 0.80; border.width: 1; border.color: root.cLine }
-        Rectangle {
-            x: 113; y: 26; width: 114; height: 66; radius: 9
-            border.width: 1.5; border.color: root.cAccent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.alpha(root.cAccent, 0.40) }
-                GradientStop { position: 1.0; color: root.cCard }
+            Connections {
+                target: root
+                function onSidChanged() { styleLoader.syncStyle(); }
+                function onIsActiveChanged() { styleLoader.syncStyle(); }
+                function onPreviewItemsChanged() {
+                    if (root.previewItems.length > 0 && styleLoader.source.toString() === "") {
+                        styleLoader.syncStyle();
+                    }
+                }
             }
         }
     }
