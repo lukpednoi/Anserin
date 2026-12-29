@@ -22,6 +22,8 @@ Item {
 
     readonly property string who: kind + ":" + bindId
     readonly property bool listening: store !== null && store.recordingId === who
+    readonly property bool isEmpty: keys === "" || keys === "None"
+    readonly property bool canClear: editable && kind !== "info" && !isEmpty
     property var held: []
 
     readonly property color cAccent: app ? app.cAccent : "#a5c8ff"
@@ -51,6 +53,12 @@ Item {
         stop();
         if (combo === "") return;
         store.setKeys(kind, bindId, combo, title);
+    }
+    function clear() {
+        stop();
+        if (!store || !canClear) return;
+        if (app && app.sfx) app.sfx.playClick();
+        store.clearKeys(kind, bindId, title);
     }
 
     Timer { id: giveUp; interval: 10000; onTriggered: tile.stop() }
@@ -87,6 +95,7 @@ Item {
     }
 
     Loader {
+        id: nightLoader
         anchors.fill: parent
         active: tile.night
         sourceComponent: NightLooks.NightKeyRow { src: tile; parts: tile.listening ? tile.held : KN.parts(tile.keys) }
@@ -103,9 +112,10 @@ Item {
         Behavior on border.color { ColorAnimation { duration: 150 } }
     }
 
+    readonly property bool nightBtnHovered: nightLoader.item ? Boolean(nightLoader.item.btnHovered) : false
     HoverHandler { id: hov; cursorShape: tile.editable && tile.kind !== "info" ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler {
-        enabled: tile.editable && tile.kind !== "info" && !resetHov.hovered   // the reset arrow takes its own clicks
+        enabled: tile.editable && tile.kind !== "info" && !resetHov.hovered && !noneHov.hovered && !tile.nightBtnHovered
         onTapped: tile.listening ? tile.stop() : tile.arm()
     }
 
@@ -169,6 +179,9 @@ Item {
 
         Row {
             spacing: 4
+            anchors.left: parent.left
+            anchors.right: noneBtn.visible ? noneBtn.left : parent.right
+            anchors.rightMargin: noneBtn.visible ? 6 : 0
             anchors.verticalCenter: parent.verticalCenter
             visible: !tile.listening || tile.held.length > 0
             Repeater {
@@ -180,12 +193,23 @@ Item {
                     Text { visible: index > 0; anchors.verticalCenter: parent.verticalCenter; text: "+"; font.pixelSize: 10; color: tile.cSub }
                     Rectangle {
                         height: 22; width: Math.max(22, kTxt.implicitWidth + 12); radius: 7
-                        color: tile.listening ? tile.cAccent : (tile.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.07))
-                        border.width: 1; border.color: Qt.rgba(tile.cAccent.r, tile.cAccent.g, tile.cAccent.b, tile.listening ? 0.9 : 0.32)
+                        color: tile.listening
+                            ? tile.cAccent
+                            : (tile.isEmpty
+                                ? "transparent"
+                                : (tile.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.07)))
+                        border.width: 1
+                        border.color: tile.listening
+                            ? Qt.rgba(tile.cAccent.r, tile.cAccent.g, tile.cAccent.b, 0.9)
+                            : (tile.isEmpty
+                                ? (tile.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.14))
+                                : Qt.rgba(tile.cAccent.r, tile.cAccent.g, tile.cAccent.b, 0.32))
                         Text {
                             id: kTxt; anchors.centerIn: parent; text: modelData
-                            font.family: tile.app ? tile.app.uiFont : "Noto Sans"; font.pixelSize: 9; font.bold: true
-                            color: tile.listening ? (tile.app ? tile.app.cOnAccent : "#0c0e13") : tile.cText
+                            font.family: tile.app ? tile.app.uiFont : "Noto Sans"; font.pixelSize: 9; font.bold: !tile.isEmpty
+                            color: tile.listening
+                                ? (tile.app ? tile.app.cOnAccent : "#0c0e13")
+                                : (tile.isEmpty ? tile.cSub : tile.cText)
                         }
                     }
                 }
@@ -193,9 +217,39 @@ Item {
         }
         Text {
             visible: tile.listening && tile.held.length === 0
+            anchors.left: parent.left
+            anchors.right: noneBtn.visible ? noneBtn.left : parent.right
+            anchors.rightMargin: noneBtn.visible ? 6 : 0
             anchors.verticalCenter: parent.verticalCenter
-            text: "Press the new keys… (Esc cancels)"
+            elide: Text.ElideRight
+            text: "Press keys… (Esc cancels)"
             font.family: tile.app ? tile.app.uiFont : "Noto Sans"; font.pixelSize: 10; font.italic: true; color: tile.cAccent
+        }
+        Rectangle {
+            id: noneBtn
+            visible: tile.listening && tile.canClear
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            height: 22
+            width: noneTxt.implicitWidth + 14
+            radius: 7
+            color: noneHov.hovered
+                ? Qt.rgba(tile.cAccent.r, tile.cAccent.g, tile.cAccent.b, 0.24)
+                : (tile.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06))
+            border.width: 1
+            border.color: noneHov.hovered
+                ? tile.cAccent
+                : Qt.rgba(tile.cText.r, tile.cText.g, tile.cText.b, 0.18)
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Text {
+                id: noneTxt
+                anchors.centerIn: parent
+                text: "None"
+                font.family: tile.app ? tile.app.uiFont : "Noto Sans"; font.pixelSize: 9; font.weight: Font.DemiBold
+                color: noneHov.hovered ? tile.cAccent : tile.cText
+            }
+            HoverHandler { id: noneHov; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: tile.clear() }
         }
     }
 

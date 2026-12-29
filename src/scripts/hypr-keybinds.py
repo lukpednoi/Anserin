@@ -68,7 +68,11 @@ def choose(taken, mine=None):
     mine = mine or {}
     chosen = []
     for ident, label, icon, first, second, args in SHORTCUTS:
-        wanted = [k for k in (mine.get(ident), first, second) if k]
+        picked_val = mine.get(ident)
+        if isinstance(picked_val, str) and picked_val.strip().lower() == 'none':
+            chosen.append({'id': ident, 'label': label, 'icon': icon, 'keys': '', 'wanted': 'none', 'args': args})
+            continue
+        wanted = [k for k in (picked_val, first, second) if k]
         keys = ''
         for k in wanted:
             try:
@@ -79,7 +83,7 @@ def choose(taken, mine=None):
                 continue
         if keys:
             taken.add(parse(keys))
-        chosen.append({'id': ident, 'label': label, 'icon': icon, 'keys': keys, 'wanted': mine.get(ident) or first,
+        chosen.append({'id': ident, 'label': label, 'icon': icon, 'keys': keys, 'wanted': picked_val or first,
                        'args': args})
     return chosen
 
@@ -96,8 +100,11 @@ def close_keys():
     for rec in records or []:
         if rec.get('submap') or not rec.get('enabled', True) or rec.get('action') != 'hl.dsp.window.close()':
             continue
+        override = moved.get(uk.ident(rec['keys']))
+        if isinstance(override, str) and override.strip().lower() == 'none':
+            continue
         try:
-            shown = uk.pretty(moved.get(uk.ident(rec['keys'])) or rec['keys'])
+            shown = uk.pretty(override or rec['keys'])
         except (ValueError, KeyError):
             continue
         if shown not in keys:
