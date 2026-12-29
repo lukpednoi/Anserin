@@ -170,7 +170,7 @@ Column {
     SCard {
         app: page.app
         title: "Login screen (SDDM)"; icon: "󰍂"; statusText: SddmTheming.appliedStyle === "win11" ? "POWERSHELL" : (SddmTheming.appliedStyle === "new" ? "NEW" : "ORIGINAL")
-        SddmStyles { width: parent.width; rootObj: page.app.shim; showHeader: false }
+        SddmStyles { width: parent.width; app: page.app; rootObj: page.app.shim; showHeader: false }
     }
 
     // Duck space warning popup (its own overlay window; zero size here)
