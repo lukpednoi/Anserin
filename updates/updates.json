@@ -1,6 +1,97 @@
 {
   "versions": [
     {
+      "version": "0.7.0",
+      "date": "2026-12-29",
+      "posts": [
+        {
+          "id": "wallpaper-shortcut-six-styles",
+          "tag": "feature",
+          "title": "6-style Wallpaper Shortcut Switcher and real Desktop live preview",
+          "image": "docs/updates/0.7.0-switcher-orbital.jpg",
+          "images": [
+            { "label": "Half-Orbital", "src": "docs/updates/0.7.0-switcher-orbital.jpg" },
+            { "label": "Tri-Wing", "src": "docs/updates/0.7.0-switcher-triwing.jpg" },
+            { "label": "Vinyl Deck", "src": "docs/updates/0.7.0-switcher-vinyl.jpg" },
+            { "label": "Cinema Ribbon", "src": "docs/updates/0.7.0-switcher-cinema.jpg" },
+            { "label": "Desktop Live Preview", "src": "docs/updates/0.7.0-desktop-switcher-preview.jpg" }
+          ],
+          "details": "The global Wallpaper shortcut overlay now ships with six selectable layouts: Tri-Wing (center 16:9 hero with 3D angled side wings), Half-Orbital (full-bleed preview with a right-edge orbital dial, curved 11-color rainbow filter and category hub), Vinyl Deck (stacked sleeve crate with spinning vinyl disc and tonearm), Card Fan (fanned 7-card hand), Cinema (IMAX screen over a 35mm sprocket ribbon) and Stack Toss (3D staggered deck).\n\nAll six layouts share the same four categories (Images, Video, Anserin, Fav), 11-color filter bar and modular ring pool for smooth 60 FPS scrolling, and unload completely when closed. Open Control Center -> Control -> Desktop -> Wallpaper Switcher to pick your preferred style with a full-bleed 16:9 live preview rendered by the real style component using your own wallpapers.",
+          "resources": {
+            "ram": "no extra when closed (lazy-loaded on demand)",
+            "cpu": "0% when closed",
+            "disk": "+152 KB"
+          }
+        },
+        {
+          "id": "ascii-waterfall-and-spider-wallpapers",
+          "tag": "feature",
+          "title": "Two new GPU .Anserin wallpapers: ASCII Waterfall and ASCII Spider",
+          "image": "docs/updates/0.7.0-ascii-waterfall.jpg",
+          "images": [
+            { "label": "ASCII Waterfall", "src": "docs/updates/0.7.0-ascii-waterfall.jpg" },
+            { "label": "ASCII Spider", "src": "docs/updates/0.7.0-ascii-spider.jpg" }
+          ],
+          "details": "Added two more pure-GPU interactive .Anserin scenes under the Anserin wallpaper category:\n\n- ASCII Waterfall: a 3-pass static-cached ASCII valley with a flowing waterfall, drifting petals, sakura/foliage color presets, day/night/season tuning, and two interactive ducks (click either duck to hear a quack and animate its beak).\n- ASCII Spider: a 60 FPS procedural spider simulation crawling across a glowing ASCII silk web over scrolling code, complete with cocoon wrapping and color/speed/density tuning in the live settings drawer.\n\nBoth scenes feed Matugen colors automatically and pause completely behind fullscreen apps or the lock screen.",
+          "resources": {
+            "ram": "no extra (same as other .Anserin scenes)",
+            "cpu": "about 6.4% (Waterfall) / 10.0% (Spider) of one core; 0% when static or fullscreen",
+            "disk": "+1.8 MB"
+          }
+        },
+        {
+          "id": "keybind-none-option",
+          "tag": "feature",
+          "title": "Add None option in Control -> Keybind to disable unused shortcuts",
+          "image": "docs/updates/0.7.0-keybind-none.jpg",
+          "details": "When clicking any editable shortcut in Control Center -> Control -> Keybind (both Anserin shortcuts and your own Hyprland binds), a None button now appears beside the key prompt so you can leave unused shortcuts unbound.\n\nDisabled Anserin shortcuts stay unbound instead of falling back to defaults, and disabled Hyprland binds are cleanly unbound via ~/.config/anserin/hyprland/user-keybinds.lua without editing your hyprland.lua. Every cleared bind stays listed with a None chip and a reset arrow so you can restore or rebind it anytime. Supported in Default, Glass and Night looks.",
+          "resources": {
+            "ram": "no extra",
+            "cpu": "no extra",
+            "disk": "+6 KB"
+          }
+        },
+        {
+          "id": "lock-and-sddm-fastfetch-capsules",
+          "tag": "improved",
+          "title": "Fastfetch-style preview and capsule dropdown for Lock screen and Login (SDDM)",
+          "image": "docs/updates/0.7.0-lock-sddm-capsules.jpg",
+          "images": [
+            { "label": "Lock Screen & SDDM Capsules", "src": "docs/updates/0.7.0-lock-sddm-capsules.jpg" },
+            { "label": "SDDM Dropdown & Preview", "src": "docs/updates/0.7.0-sddm-dropdown.jpg" }
+          ],
+          "details": "Before: Control -> Theme -> Lock screen displayed both Lock screen styles and Login screen (SDDM) themes as 3-card horizontal sliding carousels that mounted multiple previews at once and required clicking a side card twice to pick it.\n\nNow: both Lock screen (Dashboard, Simple, Duck space) and Login screen (Original, New, PowerShell) use a single full-width 16:9 live preview paired with a Fastfetch-style inline expanding capsule dropdown underneath. For Login screen (SDDM), selecting a theme in the capsule previews it immediately without triggering a password prompt, showing a PREVIEW badge and an Apply button when you are ready to install it.",
+          "resources": {
+            "ram": "lower than before (mounts 1 active preview instead of 3)",
+            "cpu": "0% when closed",
+            "disk": "+14 KB"
+          }
+        },
+        {
+          "id": "video-wallpaper-and-ascii-settings-fixes",
+          "tag": "fixbug",
+          "title": "Instant flicker-free video wallpaper switching, User still backdrop and ASCII settings crossfade",
+          "details": "Eliminated black flashes when switching video wallpapers or closing the .Anserin settings drawer, and ensured the left Hub's User backdrop always receives a clean still frame for video wallpapers.",
+          "report": {
+            "where": "WallpaperEngine, WallpaperPicker, AnserinWallpaperSettings and Hub WallBackdrop",
+            "wrong": "Switching between video wallpapers or closing the live .Anserin settings preview could briefly flash black, and the left Hub's User card could miss the still frame of a newly applied video wallpaper.",
+            "changed": "Kept the previous frame pinned until the incoming video reports a decoded first frame, synchronized still-frame capture for the User backdrop on video switch, and sequenced the ASCII settings crossfade so the desktop remains covered throughout."
+          }
+        },
+        {
+          "id": "inf-desktop-hyprland-0572-abi",
+          "tag": "fixbug",
+          "title": "Update Infinite Desktop plugin ABI for Hyprland 0.57.2 and hyprgraphics 0.8",
+          "details": "Restored Infinite Desktop out of maintenance mode on systems updated to Hyprland 0.57.2 built against hyprgraphics 0.8.0.",
+          "report": {
+            "where": "Infinite Desktop compatibility guard (src/native/hypr-inf-zoom/compat.json)",
+            "wrong": "Systems updating hyprgraphics from 0.6 to 0.8 produced a new Hyprland plugin ABI hash, causing inf-desktop-guard.py to keep Infinite Desktop in maintenance mode.",
+            "changed": "Added the Hyprland 0.57.2 + hyprgraphics 0.8 ABI hash alongside the existing 0.6 entry so both builds pass compatibility checks cleanly."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0",
       "date": "2026-12-26",
       "posts": [
