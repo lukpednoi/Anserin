@@ -116,7 +116,8 @@ Column {
                         required property var modelData
                         Layout.fillWidth: true; Layout.preferredWidth: 1
                         app: page.app; store: keybindStore; kind: "user"
-                        bindId: modelData.id; title: modelData.label; icon: modelData.icon; keys: modelData.keys
+                        bindId: modelData.id; title: modelData.label; icon: modelData.icon
+                        keys: modelData.keys !== "" ? modelData.keys : "None"
                         detail: modelData.group === "apps" ? modelData.detail : ""
                         changed: modelData.changed; editable: modelData.editable; why: modelData.why
                     }

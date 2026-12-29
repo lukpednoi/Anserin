@@ -7,15 +7,25 @@ NightRow {
     id: root
     property var parts: []
     readonly property bool mine: src.editable && src.kind !== "info"
-    used: side.width + (back.visible ? back.width + 4 : 0)
+    readonly property bool showNone: src.listening && src.canClear
+    readonly property bool btnHovered: (noneBtn.visible && noneBtn.hovered) || (back.visible && back.hovered)
+    used: side.width + (back.visible ? back.width + 4 : 0) + (noneBtn.visible ? noneBtn.width + 6 : 0)
     NightText {
         id: side
-        anchors.right: back.visible ? back.left : parent.right; anchors.rightMargin: back.visible ? 4 : 0
-        height: 50; width: Math.min(implicitWidth, root.width * 0.6)
+        anchors.right: noneBtn.visible ? noneBtn.left : (back.visible ? back.left : parent.right)
+        anchors.rightMargin: (noneBtn.visible || back.visible) ? 6 : 0
+        height: 50; width: Math.min(implicitWidth, root.width * 0.55)
         horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
-        text: root.src.listening && root.parts.length === 0 ? "Press the new keys, Esc cancels" : root.parts.map(k => k.length > 1 ? k[0] + k.slice(1).toLowerCase() : k).join(" + ")
+        text: root.src.listening && root.parts.length === 0 ? "Press keys, Esc cancels" : root.parts.map(k => k.length > 1 ? k[0] + k.slice(1).toLowerCase() : k).join(" + ")
         color: root.src.listening ? Night.accent : !root.mine ? Night.dim : over.hovered ? Night.accent : Night.sub
         Behavior on color { ColorAnimation { duration: 200 } }
+    }
+    NightButton {
+        id: noneBtn
+        visible: root.showNone
+        anchors.right: parent.right; anchors.rightMargin: -4; y: 6; hug: 9
+        text: "None"
+        onClicked: root.src.clear()
     }
     NightButton {
         id: back

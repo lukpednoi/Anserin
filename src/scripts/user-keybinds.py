@@ -2,9 +2,11 @@
 """Control -> Keybind: every shortcut on this machine, and moving them to other keys.
 
   user-keybinds.py list                          JSON for the page
-  user-keybinds.py set-user <id> <keys>          move one of the user's own binds (id = its original keys)
+  user-keybinds.py set-user <id> <keys>          move one of the user's own binds (id = its original keys; 'none' disables)
+  user-keybinds.py clear-user <id>               unbind one of the user's own binds without editing hyprland.lua
   user-keybinds.py reset-user <id>               put it back on its original keys
-  user-keybinds.py set-anserin <id> <keys>       Anserin's own shortcut (clipboard, control, lock, screenshot, wallpaper, left-panel, right-panel, ai-panel)
+  user-keybinds.py set-anserin <id> <keys>       Anserin's own shortcut ('none' disables)
+  user-keybinds.py clear-anserin <id>            unbind an Anserin shortcut
   user-keybinds.py reset-anserin <id>
 
 The user's binds are read from their Hyprland Lua config by hypr-binds-read.lua (it records every hl.bind without
@@ -44,7 +46,12 @@ ANSERIN_LABELS = {
     'right-panel': 'Right panel',
     'ai-panel': 'AI panel',
 }
+ANSERIN_HAS_DEFAULT = {'clipboard', 'control', 'lock', 'screenshot'}
 ANSERIN_IDS = set(ANSERIN_LABELS)
+
+
+def is_none(value):
+    return isinstance(value, str) and value.strip().lower() == 'none'
 GROUPS = ['apps', 'windows', 'workspaces', 'media', 'other']
 
 MEDIA_LABELS = {
@@ -254,6 +261,8 @@ def overrides_text(choices, records):
         if not recs:
             continue
         lines.append('hl.unbind(%s)' % lua_string(recs[0]['keys']))
+        if is_none(new):
+            continue
         for rec in recs:
             opts = rec.get('opts') or ''
             lines.append('hl.bind(%s, %s%s)' % (lua_string(new), rec['action'], ', ' + opts if opts else ''))
@@ -295,8 +304,9 @@ def anserin_items(choices):
         if aid in seen:
             continue
         picked = choices['anserin'].get(aid, '')
+        shown = '' if is_none(picked) else picked
         items.append({'id': aid, 'label': label, 'icon': '󰚩' if aid == 'ai-panel' else '󰌌',
-                      'keys': picked, 'wanted': picked, 'changed': aid in choices['anserin']})
+                      'keys': shown, 'wanted': picked, 'changed': aid in choices['anserin']})
     return items
 
 
@@ -332,8 +342,10 @@ def build_list():
         if rid in seen:
             continue
         seen.add(rid)
-        current = choices['user'].get(rid) or rec['keys']
-        if live is not None:
+        override = choices['user'].get(rid)
+        disabled = is_none(override)
+        current = '' if disabled else (override or rec['keys'])
+        if live is not None and not disabled:
             here = live_by_key.get(ident(current), [])
             # replaced by Anserin (Infinite desktop, Scrollable Tiling) or not active at all: not shown (Mo)
             if not here or any(is_anserin(b) for b in here):
@@ -342,10 +354,13 @@ def build_list():
         if group == 'media':
             continue  # media keys are not listed (Mo 2026-12-05); they still count as taken keys
         ok, why = movable(rec)
-        try:
-            shown = pretty(current)
-        except ValueError:
-            shown = current
+        if disabled:
+            shown = ''
+        else:
+            try:
+                shown = pretty(current)
+            except ValueError:
+                shown = current
         result['binds'].append({'id': rid, 'keys': shown, 'original': rec['keys'], 'label': label, 'detail': detail,
                                 'group': group, 'icon': icon, 'changed': rid in choices['user'], 'editable': ok,
                                 'why': why, 'order': rec.get('order', 0)})
@@ -362,7 +377,10 @@ def owner_of(target, skip_user=None, skip_anserin=None):
         rid = ident(rec['keys'])
         if rid == skip_user or not rec.get('enabled', True) or rec.get('submap'):
             continue
-        if ident(choices['user'].get(rid) or rec['keys']) == target:
+        override = choices['user'].get(rid)
+        if is_none(override):
+            continue
+        if ident(override or rec['keys']) == target:
             return describe(rec)[2] + ' (your bind)'
     for bind in live_binds() or []:
         if bind.get('submap') or live_ident(bind) != target:
@@ -419,7 +437,9 @@ def apply_user(choices):
 
 
 def set_user(rid, keys):
-    keys = check_new_keys(keys)
+    clearing = is_none(keys) or str(keys).strip() == ''
+    if not clearing:
+        keys = check_new_keys(keys)
     records, _ = read_config()
     same = [r for r in records or [] if ident(r['keys']) == rid and not r.get('submap') and r.get('enabled', True)]
     if not same:
@@ -431,7 +451,14 @@ def set_user(rid, keys):
         if not ok:
             raise Refused(why)
     choices = load_choices()
-    if ident(keys) == ident(choices['user'].get(rid) or rec['keys']):
+    if clearing:
+        if is_none(choices['user'].get(rid)):
+            return ''
+        choices['user'][rid] = 'none'
+        apply_user(choices)
+        return ''
+    cur = choices['user'].get(rid)
+    if not is_none(cur) and ident(keys) == ident(cur or rec['keys']):
         return keys
     taken = owner_of(ident(keys), skip_user=rid)
     if taken:
@@ -442,6 +469,10 @@ def set_user(rid, keys):
         choices['user'][rid] = keys
     apply_user(choices)
     return keys
+
+
+def clear_user(rid):
+    return set_user(rid, 'none')
 
 
 def reset_user(rid):
@@ -472,6 +503,15 @@ def run_anserin_keys():
 def set_anserin(aid, keys):
     if aid not in ANSERIN_IDS:
         raise Refused('Unknown Anserin shortcut.')
+    if is_none(keys) or str(keys).strip() == '':
+        choices = load_choices()
+        if aid in ANSERIN_HAS_DEFAULT:
+            choices['anserin'][aid] = 'none'
+        else:
+            choices['anserin'].pop(aid, None)
+        save_choices(choices)
+        run_anserin_keys()
+        return ''
     keys = check_new_keys(keys)
     taken = owner_of(ident(keys), skip_anserin=anserin_label(aid))
     if taken:
@@ -481,6 +521,10 @@ def set_anserin(aid, keys):
     save_choices(choices)
     run_anserin_keys()
     return keys
+
+
+def clear_anserin(aid):
+    return set_anserin(aid, 'none')
 
 
 def reset_anserin(aid):
@@ -507,7 +551,8 @@ def main(argv):
     if command == 'list':
         print(json.dumps(build_list(), ensure_ascii=False))
         return 0
-    actions = {'set-user': (set_user, 2), 'reset-user': (reset_user, 1), 'set-anserin': (set_anserin, 2),
+    actions = {'set-user': (set_user, 2), 'clear-user': (clear_user, 1), 'reset-user': (reset_user, 1),
+               'set-anserin': (set_anserin, 2), 'clear-anserin': (clear_anserin, 1),
                'reset-anserin': (reset_anserin, 1)}
     if command not in actions or len(rest) != actions[command][1]:
         print(__doc__, file=sys.stderr)

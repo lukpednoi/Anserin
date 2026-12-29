@@ -16,6 +16,7 @@ Item {
     property var widgetFor: function(id) { return null; }
     property bool active: true
     property bool night: false             // in a night look (features/night)
+    property bool fullBleed: false         // edge-to-edge 16:9 stage (e.g. Wallpaper Switcher)
     signal picked(string id)
 
     readonly property color cSurface: app ? app.cTile : ThemeBackend.surface0
@@ -123,7 +124,7 @@ Item {
             Item {
                 id: faceHost
                 anchors.fill: parent
-                anchors.margins: 16
+                anchors.margins: mc.fullBleed ? (mc.night ? 0 : 1) : 16
                 enabled: false
                 opacity: 1.0
                 scale: 1.0
@@ -131,7 +132,7 @@ Item {
                 ParallelAnimation {
                     id: stagePulse
                     NumberAnimation { target: faceHost; property: "opacity"; from: 0.35; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: faceHost; property: "scale"; from: 0.94; to: 1.0; duration: 220; easing.type: Easing.OutQuint }
+                    NumberAnimation { target: faceHost; property: "scale"; from: mc.fullBleed ? 0.985 : 0.94; to: 1.0; duration: 220; easing.type: Easing.OutQuint }
                 }
 
                 Loader {
@@ -142,10 +143,12 @@ Item {
                     asynchronous: false
                     active: mc.active && mc.activeFaceUrl !== ""
                     source: mc.activeFaceUrl
-                    scale: Math.min(1.18, Math.min(
-                        faceHost.width / Math.max(1, width),
-                        faceHost.height / Math.max(1, height)
-                    ))
+                    scale: mc.fullBleed
+                        ? Math.max(faceHost.width / Math.max(1, width), faceHost.height / Math.max(1, height))
+                        : Math.min(1.18, Math.min(
+                            faceHost.width / Math.max(1, width),
+                            faceHost.height / Math.max(1, height)
+                        ))
                     onLoaded: if (item) {
                         item.width = Qt.binding(() => item.implicitWidth);
                         item.height = Qt.binding(() => item.implicitHeight);

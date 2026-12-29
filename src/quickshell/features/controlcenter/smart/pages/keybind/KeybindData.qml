@@ -71,6 +71,7 @@ Item {
         return true;
     }
     function setKeys(kind, id, keys, label) { return run([kind === "anserin" ? "set-anserin" : "set-user", id, keys], label); }
+    function clearKeys(kind, id, label) { return run([kind === "anserin" ? "clear-anserin" : "clear-user", id], label); }
     function resetKeys(kind, id, label) { return run([kind === "anserin" ? "reset-anserin" : "reset-user", id], label); }
 
     // ---------- pausing Hyprland's binds while recording ----------
