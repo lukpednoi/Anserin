@@ -80,6 +80,16 @@ Column {
     readonly property var netStyles: ["button", "text"]
     readonly property int netStyleIdx: Math.max(0, netStyles.indexOf(bs.wifiStyle || "button"))
 
+    readonly property var quickActionStyleList: [
+        { id: "default", name: "Default" },
+        { id: "bubble",  name: "Bubble" }
+    ]
+    readonly property string currentQuickActionStyle:
+        Config.getSetting("panel.desktopMenuStyle", "default") === "bubble" ? "bubble" : "default"
+    function setQuickActionStyle(id) {
+        Config.setSetting("panel.desktopMenuStyle", id === "bubble" ? "bubble" : "default");
+    }
+
     readonly property var wallpaperStyleList: [
         { id: "triwing", name: "Tri-Wing" },
         { id: "orbital", name: "Half-Orbital" },
@@ -184,6 +194,24 @@ Column {
             faceFor: function(id) { return Qt.resolvedUrl("../WallpaperStylePreview.qml"); }
             widgetFor: function(id) { return { styleId: id, active: page.visible }; }
             onPicked: (id) => { page.setWallpaperStyle(id); page.app.sfx.playSwitch(); }
+        }
+    }
+
+    SCard {
+        app: page.app
+        title: "Quick Action"; icon: "󰍽"
+        ModuleStyleCards {
+            app: page.app
+            night: page.app ? page.app.night : false
+            width: parent.width
+            styles: page.quickActionStyleList
+            current: page.currentQuickActionStyle
+            previewHeight: Math.max(180, Math.round(width * 9 / 16))
+            fullBleed: true
+            active: page.visible
+            faceFor: function(id) { return Qt.resolvedUrl("../DesktopMenuStylePreview.qml"); }
+            widgetFor: function(id) { return { styleId: id, active: page.visible }; }
+            onPicked: (id) => { page.setQuickActionStyle(id); page.app.sfx.playSwitch(); }
         }
     }
 

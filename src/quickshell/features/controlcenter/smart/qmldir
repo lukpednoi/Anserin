@@ -19,6 +19,7 @@ ProfileAccountCard 1.0 ProfileAccountCard.qml
 TerminalPreview 1.0 TerminalPreview.qml
 FastfetchPreview 1.0 FastfetchPreview.qml
 WallpaperStylePreview 1.0 WallpaperStylePreview.qml
+DesktopMenuStylePreview 1.0 DesktopMenuStylePreview.qml
 SCard 1.0 SCard.qml
 SToggle 1.0 SToggle.qml
 SSlider 1.0 SSlider.qml
