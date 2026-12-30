@@ -1,4 +1,7 @@
 DesktopMenu 1.0 DesktopMenu.qml
+DesktopMenuBubble 1.0 DesktopMenuBubble.qml
+DesktopMenuDefault 1.0 DesktopMenuDefault.qml
+DesktopMenuRow 1.0 DesktopMenuRow.qml
 MusicBarCapsule 1.0 MusicBarCapsule.qml
 MusicBar 1.0 MusicBar.qml
 MusicBarWave 1.0 MusicBarWave.qml
