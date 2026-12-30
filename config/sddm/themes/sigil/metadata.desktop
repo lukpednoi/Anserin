@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Anserin Sigil
+Description=Minimal celestial orbital sigil login theme with GLSL nebula, 3D parting stardust and living clock
+Author=Anserin
+Copyright=(c) 2026
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6

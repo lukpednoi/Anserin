@@ -17,7 +17,8 @@ Item {
     readonly property var styleList: [
         { key: "old",   name: "Original",   icon: "󰍂" },
         { key: "new",   name: "New",        icon: "󰍂" },
-        { key: "win11", name: "PowerShell", icon: "󰆍" }
+        { key: "win11", name: "PowerShell", icon: "󰆍" },
+        { key: "sigil", name: "Sigil",      icon: "✦" }
     ]
 
     property string previewStyle: Real.SddmTheming.appliedStyle || "old"

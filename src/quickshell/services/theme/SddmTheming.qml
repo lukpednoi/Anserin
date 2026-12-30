@@ -11,7 +11,7 @@ Item {
     readonly property string helper: Caching.anserinDir + "/scripts/theming/sddm-theme.py"
 
     function select(style) {
-        if (busy || ["old", "new", "win11"].indexOf(style) < 0) return;
+        if (busy || ["old", "new", "win11", "sigil"].indexOf(style) < 0) return;
         error = "";
         writer.style = style;
         writer.running = true;

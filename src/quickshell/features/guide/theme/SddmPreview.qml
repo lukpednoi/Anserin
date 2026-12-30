@@ -13,7 +13,7 @@ Item {
     property bool active: visible
     property var scene: null
     property string error: ""
-    readonly property string directory: Caching.anserinDir + "/../config/sddm/themes/" + (style === "win11" ? "win11-powershell" : (style === "new" ? "material-you-new" : "material-you"))
+    readonly property string directory: Caching.anserinDir + "/../config/sddm/themes/" + (style === "sigil" ? "sigil" : (style === "win11" ? "win11-powershell" : (style === "new" ? "material-you-new" : "material-you")))
     property string stillPath: ""          // the saved picture for this theme as it is now
 
     function release() {
