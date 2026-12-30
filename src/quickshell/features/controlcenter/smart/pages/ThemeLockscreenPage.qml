@@ -169,7 +169,7 @@ Column {
 
     SCard {
         app: page.app
-        title: "Login screen (SDDM)"; icon: "󰍂"; statusText: SddmTheming.appliedStyle === "win11" ? "POWERSHELL" : (SddmTheming.appliedStyle === "new" ? "NEW" : "ORIGINAL")
+        title: "Login screen (SDDM)"; icon: "󰍂"; statusText: SddmTheming.appliedStyle === "sigil" ? "SIGIL" : (SddmTheming.appliedStyle === "win11" ? "POWERSHELL" : (SddmTheming.appliedStyle === "new" ? "NEW" : "ORIGINAL"))
         SddmStyles { width: parent.width; app: page.app; rootObj: page.app.shim; showHeader: false }
     }
 

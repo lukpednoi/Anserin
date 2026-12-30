@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 SOURCE = Path(__file__).resolve().parents[3] / "config/sddm/themes"
-STYLES = {"old": "material-you", "new": "material-you-new", "win11": "win11-powershell"}
+STYLES = {"old": "material-you", "new": "material-you-new", "win11": "win11-powershell", "sigil": "sigil"}
 DROPIN = "99-anserin.conf"
 # Hyprland plus Anserin; the New theme's star chip selects this session.
 SESSION = "anserin-hyprland.desktop"
@@ -179,7 +179,7 @@ def main():
             raise ValueError("SDDM needs administrator authentication; no files were changed")
         # Never trust a caller-controlled Python environment or arbitrary destinations.
         return apply(args[1])
-    raise ValueError("Usage: sddm-theme.py --status | --plan old|new|win11 | --apply old|new|win11")
+    raise ValueError("Usage: sddm-theme.py --status | --plan old|new|win11|sigil | --apply old|new|win11|sigil")
 
 
 if __name__ == "__main__":
