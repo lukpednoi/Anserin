@@ -1,6 +1,45 @@
 {
   "versions": [
     {
+      "version": "0.7.1",
+      "date": "2027-01-02",
+      "posts": [
+        {
+          "id": "fix-ascii-wallpaper-black-screen",
+          "tag": "fixbug",
+          "title": "Fix black screen on GPU ASCII (.Anserin) wallpapers across GPUs and Qt versions",
+          "details": "Re-baked all 16 ASCII wallpaper shaders for wider Qt and OpenGL/GLES compatibility, fixed multi-pass FBO initialization and NPOT atlas mipmap handling, and added error logging with a static preview fallback so an unsupported or software graphics backend no longer renders a blank black desktop.",
+          "report": {
+            "where": "WallpaperEngine, AnserinLivePreview, all 6 Ascii*Wallpaper scenes and src/assets/shaders/ui/ascii_*.frag.qsb",
+            "wrong": "On some GPU drivers, OpenGL ES contexts, older Qt 6 runtimes, paused-on-load states, or software rendering, selecting an ASCII .Anserin wallpaper could leave the desktop completely black with no diagnostic output.",
+            "changed": "Re-baked all 16 ASCII .qsb shaders with --qsbversion 65 and GLSL 300 es / 330 targets, disabled mipmaps on hidden atlas images, removed redundant visible: false on hideSource FBO passes, ensured first-frame FBO baking when paused, added missing import \".\" to AsciiScorpionWallpaper, and wired preview fallback plus fork.log error reporting."
+          }
+        },
+        {
+          "id": "desktop-quick-action-style",
+          "tag": "feature",
+          "title": "Desktop Quick Action right-click style selector (Default and Bubble)",
+          "details": "Added a Quick Action style selector under Control Center -> Control -> Desktop with live Default and Bubble previews on your current wallpaper, letting you switch the desktop right-click menu between the radial Bubble layout and the compact Default card.",
+          "resources": {
+            "ram": "no extra when closed (lazy-loaded on demand)",
+            "cpu": "0% when closed",
+            "disk": "+48 KB"
+          }
+        },
+        {
+          "id": "sddm-sigil-theme",
+          "tag": "feature",
+          "title": "New Sigil login screen (SDDM) theme",
+          "details": "Added the Sigil SDDM greeter theme under Control Center -> Theme -> Lock screen -> Login screen (SDDM), featuring a GLSL nebula backdrop, orbital sigil clock, parting stardust animation, and interactive key sounds.",
+          "resources": {
+            "ram": "0 MB in desktop session (runs inside SDDM greeter)",
+            "cpu": "0% in desktop session",
+            "disk": "+5.8 MB"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.7.0",
       "date": "2026-12-29",
       "posts": [
