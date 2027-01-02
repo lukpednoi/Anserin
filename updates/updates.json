@@ -1,6 +1,23 @@
 {
   "versions": [
     {
+      "version": "0.7.2",
+      "date": "2027-01-02",
+      "posts": [
+        {
+          "id": "fix-ascii-waterfall-scorpion-glsl",
+          "tag": "fixbug",
+          "title": "Fix black screen on ASCII Waterfall and broken Scorpion body shader",
+          "details": "Removed GLSL array constructors that failed to compile on OpenGL ES 2.0 / strict drivers in the Waterfall, Scorpion body, and Spider cocoon shaders, replaced pow() calls that could produce NaN on strict GPUs, and added a one-time automatic black-frame guard that falls back to the static preview if a driver still renders black.",
+          "report": {
+            "where": "WallpaperEngine, all 6 Ascii*Wallpaper scenes, and ASCII Waterfall, Scorpion body, Spider cocoon, Black Hole, Koi Pond, and Eye shaders",
+            "wrong": "ASCII Waterfall rendered a solid black screen and the Scorpion body rendered broken on drivers using GLSL 100 es or strict GLSL compilers, because four shaders used array constructors and several shaders passed negative or zero bases into pow().",
+            "changed": "Replaced array constructors with helper calls in ascii_waterfall_static, ascii_waterfall_field, ascii_scorpion_body, and ascii_spider_cocoon so all 16 ASCII .qsb shaders validate cleanly across GLSL 100 es, 120, 150, 300 es, 330, and SPIR-V; replaced unsafe pow() calls with sq()/spow(); added atlas load error checks; and added a one-time black-frame check with automatic preview fallback in WallpaperEngine."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.7.1",
       "date": "2027-01-02",
       "posts": [
