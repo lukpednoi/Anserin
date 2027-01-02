@@ -15,6 +15,9 @@ Item {
     readonly property var cfg: AnserinWallpapers.settingsFor(wallpaperId)
     readonly property var palette: AnserinWallpapers.koiPondPresets[cfg.preset] || AnserinWallpapers.koiPondPresets.jade
     readonly property bool isLive: active && visible
+    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || fieldPass.status === ShaderEffect.Error
+        || koiBlitShader.status === ShaderEffect.Error
     readonly property string screenName: screen ? screen.name : ""
 
     // Square high-density ASCII grid (~1:1.14) matching approved ws7 design
@@ -76,7 +79,16 @@ Item {
         root._syncUniforms();
     }
 
-    Component.onCompleted: _syncUniforms()
+    function _scheduleFieldBake() {
+        if (root.width > 16 && root.height > 16) cellFieldSource.scheduleUpdate();
+    }
+
+    onGridColsChanged: if (!isLive) Qt.callLater(_scheduleFieldBake)
+    onGridRowsChanged: if (!isLive) Qt.callLater(_scheduleFieldBake)
+    Component.onCompleted: {
+        _syncUniforms();
+        Qt.callLater(_scheduleFieldBake);
+    }
 
     Connections {
         target: AnserinWallpapers
@@ -105,7 +117,7 @@ Item {
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-koipond-atlas.png"
         visible: false
         smooth: true
-        mipmap: true
+        mipmap: false
         cache: true
     }
 
@@ -115,7 +127,6 @@ Item {
         id: fieldPass
         width: root.gridCols
         height: root.gridRows
-        visible: false
         blending: false
 
         property int activeRipples: 0
@@ -165,6 +176,7 @@ Item {
         property vector4d uRippleCol:  root.palette.rippleCol
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_koipond_field.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiKoiPondWallpaper: fieldPass failed:", log)
     }
 
     ShaderEffectSource {
@@ -189,5 +201,6 @@ Item {
         property vector4d uBaseCol: root.palette.deepCol
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_koipond_blit.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiKoiPondWallpaper: koiBlitShader failed:", log)
     }
 }

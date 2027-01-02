@@ -96,6 +96,7 @@ ShellRoot {
                 // For live videos (Option 1A): cached poster backs VideoOutput (0% black flash), and we wait up to
                 // ~300 ms for the first decoded video frame so fast videos open live immediately while heavy 4K videos
                 // sweep cleanly onto the crisp poster and swap straight into live video once decoded.
+                readonly property bool softwareGraphics: GraphicsInfo.api === GraphicsInfo.Software
                 readonly property bool mediaReady: {
                     if (barWindow.isPreloading || barWindow.transitionProgress < 1.0) return false;
                     const vid = barWindow.activeLayer === 0 ? barWindow.isVideoA : barWindow.isVideoB;
@@ -112,8 +113,12 @@ ShellRoot {
                     }
                     const ans = barWindow.activeLayer === 0 ? barWindow.isAnserinA : barWindow.isAnserinB;
                     if (ans) {
+                        if (barWindow.softwareGraphics) {
+                            const img = barWindow.activeLayer === 0 ? imgA : imgB;
+                            return img.source.toString() === "" || img.status !== Image.Loading;
+                        }
                         const ldr = barWindow.activeLayer === 0 ? anserinLoaderA : anserinLoaderB;
-                        return ldr.status === Loader.Ready;
+                        return ldr.status === Loader.Ready || ldr.status === Loader.Error;
                     }
                     const img = barWindow.activeLayer === 0 ? imgA : imgB;
                     return img.source.toString() === "" || img.status !== Image.Loading;
@@ -729,22 +734,32 @@ ShellRoot {
                         }
 
                         readonly property bool showPosterA: barWindow.isVideoA && barWindow.posterA !== "" && !(videoLoaderA.item && videoLoaderA.item.frameRendered)
+                        readonly property bool anserinFallbackA: barWindow.isAnserinA && (barWindow.softwareGraphics || anserinLoaderA.status === Loader.Error || (anserinLoaderA.item !== null && anserinLoaderA.item.shaderFailed === true))
+                        onAnserinFallbackAChanged: {
+                            if (anserinFallbackA && barWindow.softwareGraphics) {
+                                console.warn("WallpaperEngine: software graphics backend detected; falling back to preview for:", barWindow.pathA);
+                            }
+                        }
 
                         Image {
                             id: imgA
                             anchors.fill: parent
                             source: {
-                                if (barWindow.isAnserinA) return "";
+                                if (barWindow.isAnserinA) {
+                                    if (!layerA.anserinFallbackA) return "";
+                                    const prev = AnserinWallpapers.previewPathFor(barWindow.pathA);
+                                    return prev !== "" ? "file://" + prev : "";
+                                }
                                 if (barWindow.isVideoA) return barWindow.posterA !== "" ? "file://" + barWindow.posterA : "";
                                 return barWindow.pathA ? "file://" + barWindow.pathA : "";
                             }
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             smooth: true
-                            visible: (!barWindow.isVideoA && !barWindow.isAnserinA && barWindow.pathA !== "") || layerA.showPosterA
+                            visible: (!barWindow.isVideoA && !barWindow.isAnserinA && barWindow.pathA !== "") || layerA.showPosterA || layerA.anserinFallbackA
                             cache: true
-                            sourceSize.width: barWindow.isVideoA ? 0 : (parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0)
-                            sourceSize.height: barWindow.isVideoA ? 0 : (parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0)
+                            sourceSize.width: (barWindow.isVideoA || barWindow.isAnserinA) ? 0 : (parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0)
+                            sourceSize.height: (barWindow.isVideoA || barWindow.isAnserinA) ? 0 : (parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0)
                         }
 
                         Loader {
@@ -764,8 +779,8 @@ ShellRoot {
                         Loader {
                             id: anserinLoaderA
                             anchors.fill: parent
-                            active: barWindow.isAnserinA && barWindow.pathA !== ""
-                            visible: barWindow.isAnserinA
+                            active: barWindow.isAnserinA && barWindow.pathA !== "" && !barWindow.softwareGraphics
+                            visible: barWindow.isAnserinA && !layerA.anserinFallbackA
                             source: {
                                 if (!active) return "";
                                 const eng = AnserinWallpapers.engineFor(barWindow.pathA);
@@ -775,6 +790,11 @@ ShellRoot {
                                 if (eng === "ascii-waterfall") return Qt.resolvedUrl("AsciiWaterfallWallpaper.qml");
                                 if (eng === "ascii-spider") return Qt.resolvedUrl("AsciiSpiderWallpaper.qml");
                                 return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
+                            }
+                            onStatusChanged: {
+                                if (status === Loader.Error) {
+                                    console.warn("WallpaperEngine: failed to load Anserin wallpaper:", source, barWindow.pathA);
+                                }
                             }
                             onLoaded: {
                                 if (!item) return;
@@ -803,22 +823,32 @@ ShellRoot {
                         }
 
                         readonly property bool showPosterB: barWindow.isVideoB && barWindow.posterB !== "" && !(videoLoaderB.item && videoLoaderB.item.frameRendered)
+                        readonly property bool anserinFallbackB: barWindow.isAnserinB && (barWindow.softwareGraphics || anserinLoaderB.status === Loader.Error || (anserinLoaderB.item !== null && anserinLoaderB.item.shaderFailed === true))
+                        onAnserinFallbackBChanged: {
+                            if (anserinFallbackB && barWindow.softwareGraphics) {
+                                console.warn("WallpaperEngine: software graphics backend detected; falling back to preview for:", barWindow.pathB);
+                            }
+                        }
 
                         Image {
                             id: imgB
                             anchors.fill: parent
                             source: {
-                                if (barWindow.isAnserinB) return "";
+                                if (barWindow.isAnserinB) {
+                                    if (!layerB.anserinFallbackB) return "";
+                                    const prev = AnserinWallpapers.previewPathFor(barWindow.pathB);
+                                    return prev !== "" ? "file://" + prev : "";
+                                }
                                 if (barWindow.isVideoB) return barWindow.posterB !== "" ? "file://" + barWindow.posterB : "";
                                 return barWindow.pathB ? "file://" + barWindow.pathB : "";
                             }
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             smooth: true
-                            visible: (!barWindow.isVideoB && !barWindow.isAnserinB && barWindow.pathB !== "") || layerB.showPosterB
+                            visible: (!barWindow.isVideoB && !barWindow.isAnserinB && barWindow.pathB !== "") || layerB.showPosterB || layerB.anserinFallbackB
                             cache: true
-                            sourceSize.width: barWindow.isVideoB ? 0 : (parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0)
-                            sourceSize.height: barWindow.isVideoB ? 0 : (parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0)
+                            sourceSize.width: (barWindow.isVideoB || barWindow.isAnserinB) ? 0 : (parent.width > 0 ? Math.ceil(parent.width * barWindow.pixelScale) : 0)
+                            sourceSize.height: (barWindow.isVideoB || barWindow.isAnserinB) ? 0 : (parent.height > 0 ? Math.ceil(parent.height * barWindow.pixelScale) : 0)
                         }
 
                         Loader {
@@ -838,8 +868,8 @@ ShellRoot {
                         Loader {
                             id: anserinLoaderB
                             anchors.fill: parent
-                            active: barWindow.isAnserinB && barWindow.pathB !== ""
-                            visible: barWindow.isAnserinB
+                            active: barWindow.isAnserinB && barWindow.pathB !== "" && !barWindow.softwareGraphics
+                            visible: barWindow.isAnserinB && !layerB.anserinFallbackB
                             source: {
                                 if (!active) return "";
                                 const eng = AnserinWallpapers.engineFor(barWindow.pathB);
@@ -849,6 +879,11 @@ ShellRoot {
                                 if (eng === "ascii-waterfall") return Qt.resolvedUrl("AsciiWaterfallWallpaper.qml");
                                 if (eng === "ascii-spider") return Qt.resolvedUrl("AsciiSpiderWallpaper.qml");
                                 return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
+                            }
+                            onStatusChanged: {
+                                if (status === Loader.Error) {
+                                    console.warn("WallpaperEngine: failed to load Anserin wallpaper:", source, barWindow.pathB);
+                                }
                             }
                             onLoaded: {
                                 if (!item) return;

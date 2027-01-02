@@ -14,6 +14,7 @@ Item {
     readonly property var cfg: AnserinWallpapers.settingsFor(wallpaperId)
     readonly property var palette: AnserinWallpapers.eyePresets[cfg.preset] || AnserinWallpapers.eyePresets.original
     readonly property bool isLive: active && visible
+    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software || eyeShader.status === ShaderEffect.Error
 
     // Reference-counted CursorTracker subscription (0% CPU when not active)
     property bool _tracking: false
@@ -213,7 +214,7 @@ Item {
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-ramp-atlas.png"
         visible: false
         smooth: true
-        mipmap: true
+        mipmap: false
         cache: true
     }
 
@@ -241,5 +242,6 @@ Item {
         property vector4d uGlowRgb: root.palette.glowRgb
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_eye.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiEyeWallpaper: eyeShader failed:", log)
     }
 }
