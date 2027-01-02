@@ -52,6 +52,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 uRippleCol;
 };
 
+float sq(float x) { return x * x; }
+float spow(float x, float y) { return x <= 0.0 ? 0.0 : pow(x, y); }
+
+
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -101,7 +105,7 @@ vec3 voronoiCells(vec2 q) {
 
 float lumToGlyph(float lum) {
     float l = clamp(lum, 0.0, 1.0);
-    return floor(pow(l, 0.90) * 24.5 + 0.5);
+    return floor(spow(l, 0.90) * 24.5 + 0.5);
 }
 
 void fetchFish(int i, out vec4 spA, out vec4 spB, out vec4 mt) {
@@ -181,7 +185,7 @@ void renderFloorbed(vec2 p, float aspect, float t, out vec3 rgb, out float ch) {
 
     float w1 = vnoise(p * 3.1 + vec2(t * 0.11, -t * 0.08));
     float w2 = vnoise(p * 5.4 - vec2(t * 0.09, t * 0.13));
-    float caustic = pow(clamp(w1 * w2 * 2.25, 0.0, 1.0), 2.6) * (0.30 + 0.45 * shallow);
+    float caustic = spow(clamp(w1 * w2 * 2.25, 0.0, 1.0), 2.6) * (0.30 + 0.45 * shallow);
 
     vec3 waterBase = mix(uDeepCol.rgb, uShallowCol.rgb, shallow * 0.72);
     float clarity = uPondParams.z;
@@ -264,10 +268,10 @@ vec4 evalKoi(vec2 p, vec4 spA, vec4 spB, vec4 meta, bool shadowOnly, out float o
     if (s > -0.025 && s < 0.75) {
         if (s < 0.20) {
             float u = clamp((0.20 - s) / 0.225, 0.0, 1.0);
-            bodyW = 0.098 * sqrt(max(0.0, 1.0 - pow(u, 1.75)));
+            bodyW = 0.098 * sqrt(max(0.0, 1.0 - spow(u, 1.75)));
         } else {
             float u = clamp((s - 0.20) / 0.55, 0.0, 1.0);
-            bodyW = 0.098 * pow(max(0.0, 1.0 - 0.79 * u), 1.28) + 0.014 * (1.0 - 0.35 * u);
+            bodyW = 0.098 * spow(max(0.0, 1.0 - 0.79 * u), 1.28) + 0.014 * (1.0 - 0.35 * u);
         }
     }
     float bodyMask = bodyW > 0.002 ? smoothstep(bodyW + 0.009, bodyW - 0.009, ad) : 0.0;
@@ -279,8 +283,8 @@ vec4 evalKoi(vec2 p, vec4 spA, vec4 spB, vec4 meta, bool shadowOnly, out float o
         float tu = clamp((s - 0.70) / 0.31, 0.0, 1.0);
         float tD = d - sin(phase - 5.2 - tu * 2.4) * (0.022 * tu * (1.0 + 0.5 * flee));
         float atD = abs(tD);
-        float fanW = mix(0.022, 0.148, pow(tu, 0.82));
-        float vNotch = 0.30 * exp(-pow(atD / 0.048, 2.0));
+        float fanW = mix(0.022, 0.148, spow(tu, 0.82));
+        float vNotch = 0.30 * exp(-sq(atD / 0.048));
         float endT = 1.0 - vNotch;
         if (tu < endT) {
             float yFade = smoothstep(fanW + 0.012, fanW - 0.012, atD);
@@ -333,7 +337,7 @@ vec4 evalKoi(vec2 p, vec4 spA, vec4 spB, vec4 meta, bool shadowOnly, out float o
         vec3 goldHi   = vec3(1.00, 0.89, 0.34);
         vec3 goldMid  = vec3(0.96, 0.67, 0.14);
         vec3 goldEdge = vec3(0.76, 0.40, 0.08);
-        float ridge = exp(-pow(d / max(bodyW, 0.01), 2.0) * 2.2);
+        float ridge = exp(-sq(d / max(bodyW, 0.01)) * 2.2);
         baseCol = mix(goldEdge, mix(goldMid, goldHi, ridge), 0.55 + 0.45 * ridge);
         baseCol = mix(baseCol, vec3(1.00, 0.94, 0.52), smoothstep(0.24, 0.02, s) * 0.35);
         finCol = vec3(0.78, 0.58, 0.34);
@@ -380,7 +384,7 @@ vec4 evalKoi(vec2 p, vec4 spA, vec4 spB, vec4 meta, bool shadowOnly, out float o
         // 5: Platinum Sunset (Pearl-Cream + Apricot Dorsal)
         vec3 cream = vec3(0.97, 0.94, 0.88);
         vec3 apric = vec3(0.99, 0.54, 0.22);
-        float dorsalGlow = exp(-pow(d / max(bodyW, 0.01), 2.0) * 2.5) * smoothstep(0.72, 0.08, s);
+        float dorsalGlow = exp(-sq(d / max(bodyW, 0.01)) * 2.5) * smoothstep(0.72, 0.08, s);
         float m = smoothstep(0.42, 0.58, n1 * 0.65 + n2 * 0.45);
         baseCol = mix(cream, apric, clamp(m * 0.75 + dorsalGlow * 0.35, 0.0, 1.0));
         finCol = vec3(0.92, 0.78, 0.64);
@@ -389,9 +393,9 @@ vec4 evalKoi(vec2 p, vec4 spA, vec4 spB, vec4 meta, bool shadowOnly, out float o
     // 3D Cylindrical Back Lighting & Wet Specular Sheen
     float normD = bodyW > 0.003 ? clamp(d / bodyW, -1.0, 1.0) : 0.0;
     float nz = sqrt(max(0.0, 1.0 - normD * normD));
-    float keyLight = 0.44 + 0.58 * pow(nz, 0.72) + 0.14 * (-normD * nz);
-    float spec = pow(max(0.0, nz * 0.94 - normD * 0.26), 10.0) * smoothstep(0.66, 0.04, s);
-    float dorsal = exp(-pow(normD * 5.2, 2.0)) * smoothstep(0.24, 0.36, s) * smoothstep(0.68, 0.50, s);
+    float keyLight = 0.44 + 0.58 * spow(nz, 0.72) + 0.14 * (-normD * nz);
+    float spec = spow(max(0.0, nz * 0.94 - normD * 0.26), 10.0) * smoothstep(0.66, 0.04, s);
+    float dorsal = exp(-sq(normD * 5.2)) * smoothstep(0.24, 0.36, s) * smoothstep(0.68, 0.50, s);
 
     baseCol = baseCol * keyLight + vec3(0.22, 0.24, 0.24) * spec + vec3(0.10) * dorsal;
     baseCol *= (0.96 + 0.05 * sin(s * 78.0) * cos(d * 88.0));
@@ -500,7 +504,7 @@ void renderLilies(vec2 p, float aspect, float t, vec2 ripDisp, inout vec3 rgb, i
         float padMask = smoothstep(edgeR + 0.010, edgeR - 0.010, dist) * (1.0 - inNotch);
         if (padMask > 0.05) {
             float rn = dist / max(edgeR, 0.001);
-            float veins = pow(0.5 + 0.5 * cos(relAng * 12.0), 6.0) * smoothstep(0.10, 0.86, rn);
+            float veins = spow(0.5 + 0.5 * cos(relAng * 12.0), 6.0) * smoothstep(0.10, 0.86, rn);
             float rim = smoothstep(0.82, 0.98, rn);
             float padTint = 0.76 + 0.36 * fract(fi * 0.37 + 0.15);
             vec3 padCol = mix(uLilyDark.rgb, uLilyBright.rgb, 0.32 + 0.44 * rn + 0.16 * rim + 0.32 * veins) * padTint;
@@ -522,10 +526,10 @@ void renderLilies(vec2 p, float aspect, float t, vec2 ripDisp, inout vec3 rgb, i
                 float ldist = length(ld);
                 float lang = atan(ld.y, ld.x) + sin(t * 0.35 + fi) * 0.025;
                 float pOuter = abs(cos(lang * 5.0));
-                float rOuter = lrad * (0.44 + 0.56 * pow(pOuter, 0.58));
+                float rOuter = lrad * (0.44 + 0.56 * spow(pOuter, 0.58));
                 float outerMask = smoothstep(rOuter + 0.009, rOuter - 0.009, ldist);
                 float pInner = abs(cos((lang + 0.31416) * 5.0));
-                float rInner = lrad * (0.28 + 0.44 * pow(pInner, 0.65));
+                float rInner = lrad * (0.28 + 0.44 * spow(pInner, 0.65));
                 float innerMask = smoothstep(rInner + 0.009, rInner - 0.009, ldist);
                 float centerMask = smoothstep(lrad * 0.26, lrad * 0.13, ldist);
 

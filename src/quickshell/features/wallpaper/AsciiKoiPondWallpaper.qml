@@ -16,6 +16,7 @@ Item {
     readonly property var palette: AnserinWallpapers.koiPondPresets[cfg.preset] || AnserinWallpapers.koiPondPresets.jade
     readonly property bool isLive: active && visible
     readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || atlasImage.status === Image.Error
         || fieldPass.status === ShaderEffect.Error
         || koiBlitShader.status === ShaderEffect.Error
     readonly property string screenName: screen ? screen.name : ""
@@ -119,6 +120,7 @@ Item {
         smooth: true
         mipmap: false
         cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiKoiPondWallpaper: atlasImage failed:", source)
     }
 
     // Pass 1: Cell-resolution scene shader (~55x fewer fragments than 1080p!)

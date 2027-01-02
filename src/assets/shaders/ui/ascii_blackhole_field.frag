@@ -29,6 +29,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 uGlowCol;
 };
 
+float sq(float x) { return x * x; }
+float spow(float x, float y) { return x <= 0.0 ? 0.0 : pow(x, y); }
+
+
 const float PI  = 3.14159265359;
 const float TAU = 6.28318530718;
 
@@ -71,7 +75,7 @@ float burstShockWave(vec2 p, vec4 b) {
     float t  = b.z;
     if (pw <= 0.001 || t <= 0.0 || t >= 1.0) return 0.0;
     float maxR  = mix(0.46, 2.25, pw);
-    float rWave = maxR * (1.0 - pow(1.0 - t, 2.5));
+    float rWave = maxR * (1.0 - spow(1.0 - t, 2.5));
     float r = length(p - b.xy);
     float width = mix(0.055, 0.14, pw) * (0.7 + 0.6 * t);
     float dr = abs(r - rWave);
@@ -128,7 +132,7 @@ float starLayer(vec2 uv, float density, float seed, float twinkleSpeed, float fi
     if (d >= size) return 0.0;
     float core = smoothstep(size, 0.015, d);
     float tw = 0.66 + 0.34 * sin(uTimeParams.x * twinkleSpeed + rnd.y * TAU * 6.0);
-    float bright = mix(0.30, 1.0, pow(rnd.y, 1.75));
+    float bright = mix(0.30, 1.0, spow(rnd.y, 1.75));
     return core * tw * bright;
 }
 
@@ -252,7 +256,7 @@ vec3 evalSpacetimeGrid(vec2 p, float bhR) {
         contour = smoothstep(0.090, 0.01, ringF) * wallBand * uMouseData.z * 0.36;
         float darkAmt = 0.82 * (1.0 - uChargeData.z * 0.85);
         pitDark = 1.0 - darkAmt * exp(-rM * rM / 0.011) * uMouseData.z * clamp(uSpaceFlags.x, 0.35, 1.45);
-        mouseLip = exp(-pow((rM - 0.175) / 0.072, 2.0)) * uMouseData.z * clamp(uSpaceFlags.x, 0.35, 1.55) * 0.18;
+        mouseLip = exp(-sq((rM - 0.175) / 0.072)) * uMouseData.z * clamp(uSpaceFlags.x, 0.35, 1.55) * 0.18;
     }
 
     vec3 N = normalize(vec3(-grad.x * 0.95, -grad.y * 0.95, 1.0));
@@ -291,8 +295,8 @@ vec3 evalLightCharge(vec2 p) {
     if (cAct <= 0.001) return vec3(0.0);
 
     float c = uChargeData.w;
-    float cCurve = pow(clamp(c, 0.0, 1.0), 0.78);
-    float gatherReach = mix(0.28, 1.95, pow(c, 0.85));
+    float cCurve = spow(clamp(c, 0.0, 1.0), 0.78);
+    float gatherReach = mix(0.28, 1.95, spow(c, 0.85));
 
     vec2 d = p - uChargeData.xy;
     float r = length(d);
@@ -304,14 +308,14 @@ vec3 evalLightCharge(vec2 p) {
     float maxPulse = 1.0 + atMax * 0.16 * sin(time * 22.0);
 
     float coreR = mix(0.024, 0.155, cCurve) * maxPulse;
-    float coreSolid = exp(-pow(r / coreR, 2.2));
+    float coreSolid = exp(-spow(r / coreR, 2.2));
     float coreHalo  = exp(-r / mix(0.075, 0.38, cCurve)) * (0.28 + 0.62 * cCurve);
 
     float ringR = coreR * 1.45;
-    float orbRing = exp(-pow((r - ringR) / (0.016 + 0.022 * cCurve), 2.0))
+    float orbRing = exp(-sq((r - ringR) / (0.016 + 0.022 * cCurve)))
                   * (0.45 + 0.55 * sin(a * 4.0 + time * (6.0 + 10.0 * c)))
                   * smoothstep(0.08, 0.65, c);
-    float maxRing = atMax * exp(-pow((r - (coreR * 2.15 + 0.015 * sin(time * 16.0))) / 0.016, 2.0)) * 0.72;
+    float maxRing = atMax * exp(-sq((r - (coreR * 2.15 + 0.015 * sin(time * 16.0))) / 0.016)) * 0.72;
 
     float reachMask = smoothstep(gatherReach, coreR * 0.7, r) * smoothstep(coreR * 0.25, coreR * 1.1, r);
 
@@ -319,8 +323,8 @@ vec3 evalLightCharge(vec2 p) {
     float twist1 = a + logRc * (1.2 + 2.2 * c) - time * (1.4 + 2.4 * c);
     float twist2 = a - logRc * (1.6 + 2.6 * c) + time * (1.8 + 2.8 * c);
     float sharpness = mix(7.5, 2.4, cCurve);
-    float ray1 = pow(0.5 + 0.5 * sin(twist1 * 12.0 + vnoise(vec2(a * 3.0, r * 4.0 + time * 2.0)) * 1.8), sharpness);
-    float ray2 = pow(0.5 + 0.5 * sin(twist2 * 19.0 + 1.7), sharpness + 1.5);
+    float ray1 = spow(0.5 + 0.5 * sin(twist1 * 12.0 + vnoise(vec2(a * 3.0, r * 4.0 + time * 2.0)) * 1.8), sharpness);
+    float ray2 = spow(0.5 + 0.5 * sin(twist2 * 19.0 + 1.7), sharpness + 1.5);
 
     float speed = 5.5 + 8.5 * c;
     float pkt1 = smoothstep(0.18, 0.92, 0.5 + 0.5 * sin((r * 6.5 + time * speed) * PI + floor(twist1 * 2.0) * 1.9));
@@ -344,7 +348,7 @@ vec3 evalLightBurst(vec2 p, vec4 b) {
     if (pw <= 0.001 || t <= 0.0 || t >= 1.0) return vec3(0.0);
 
     float maxR = mix(0.46, 2.25, pw);
-    float ease = 1.0 - pow(1.0 - t, 2.6);
+    float ease = 1.0 - spow(1.0 - t, 2.6);
     float rWave1 = maxR * ease;
 
     vec2 d = p - b.xy;
@@ -355,7 +359,7 @@ vec3 evalLightBurst(vec2 p, vec4 b) {
 
     float flashEnv = exp(-t * mix(11.0, 6.2, pw));
     float flashR = mix(0.11, 0.52, pw);
-    float flashCore = exp(-pow(r / flashR, 1.8)) * flashEnv * (1.1 + 1.45 * pw);
+    float flashCore = exp(-spow(r / flashR, 1.8)) * flashEnv * (1.1 + 1.45 * pw);
 
     float rWave2 = maxR * max(0.0, ease - 0.14);
     float w1 = mix(0.032, 0.105, pw) * (0.65 + 0.85 * t);
@@ -363,14 +367,14 @@ vec3 evalLightBurst(vec2 p, vec4 b) {
     float ringFade = 1.0 - smoothstep(0.18, 0.98, t);
 
     float ringTex = 0.72 + 0.28 * vnoise(vec2(a * 7.0, r * 12.0 - t * 6.0));
-    float ring1 = exp(-pow((r - rWave1) / w1, 2.0)) * ringFade * ringTex * (0.85 + 1.15 * pw);
-    float ring2 = exp(-pow((r - rWave2) / w2, 2.0)) * ringFade * 0.48 * smoothstep(0.08, 0.24, t) * pw;
+    float ring1 = exp(-sq((r - rWave1) / w1)) * ringFade * ringTex * (0.85 + 1.15 * pw);
+    float ring2 = exp(-sq((r - rWave2) / w2)) * ringFade * 0.48 * smoothstep(0.08, 0.24, t) * pw;
 
     float rayEnv = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.28, 0.96, t));
     float rayBand = smoothstep(rWave1 * 1.08, rWave1 * 0.72, r) * smoothstep(max(0.0, rWave1 * 0.06 - 0.02), rWave1 * 0.55, r);
     float radialNoise = vnoise(vec2(a * 6.0, r * 4.5 - t * 8.0));
-    float raySpokes1 = pow(0.5 + 0.5 * sin(a * 16.0 + radialNoise * 2.2), mix(5.5, 2.6, pw));
-    float raySpokes2 = pow(0.5 + 0.5 * sin(a * 29.0 - 1.3), mix(7.5, 3.8, pw));
+    float raySpokes1 = spow(0.5 + 0.5 * sin(a * 16.0 + radialNoise * 2.2), mix(5.5, 2.6, pw));
+    float raySpokes2 = spow(0.5 + 0.5 * sin(a * 29.0 - 1.3), mix(7.5, 3.8, pw));
 
     vec2 sparkGrid = vec2(a * 18.0 / TAU, r * 9.5 - ease * 14.0);
     vec2 sId = floor(sparkGrid);
@@ -505,8 +509,8 @@ void main() {
             float upperMask = smoothstep(0.18, -0.20, sinA);
             float lowerMask = smoothstep(-0.08, 0.28, sinA);
 
-            float upperSpan = mix(2.06, 2.85, pow(eqFlare, 1.5));
-            float lowerSpan = mix(1.56, 2.15, pow(eqFlare, 1.5));
+            float upperSpan = mix(2.06, 2.85, spow(eqFlare, 1.5));
+            float lowerSpan = mix(1.56, 2.15, spow(eqFlare, 1.5));
 
             float archRadU = smoothstep(0.985, 1.055, rNorm) * (1.0 - smoothstep(1.22, upperSpan, rNorm));
             float archRadL = smoothstep(0.985, 1.050, rNorm) * (1.0 - smoothstep(1.14, lowerSpan, rNorm));
@@ -514,8 +518,8 @@ void main() {
             float archDiskR = 1.0 + (rNorm - 1.0) * mix(1.65, 1.02, eqFlare);
             float archPlasma = evalDiskPlasma(archDiskR, aBH * 0.95, stirAmt);
 
-            float causticU = exp(-pow((rNorm - 1.12) / 0.23, 2.0)) * 0.72;
-            float causticL = exp(-pow((rNorm - 1.07) / 0.15, 2.0)) * 0.54;
+            float causticU = exp(-sq((rNorm - 1.12) / 0.23)) * 0.72;
+            float causticL = exp(-sq((rNorm - 1.07) / 0.15)) * 0.54;
 
             float archIntU = (archRadU * archPlasma * 1.12 + causticU * smoothstep(0.98, 1.04, rNorm)) * upperMask;
             float archIntL = (archRadL * archPlasma * 0.78 + causticL * smoothstep(0.98, 1.04, rNorm)) * lowerMask;
@@ -527,8 +531,8 @@ void main() {
             sceneCol += archCol * archTotal;
 
             if (rNorm > 0.92 && rNorm < 1.30) {
-                float photonPrimary   = exp(-pow((rNorm - 1.018) / 0.018, 2.0));
-                float photonSecondary = exp(-pow((rNorm - 1.068) / 0.044, 2.0)) * 0.62;
+                float photonPrimary   = exp(-sq((rNorm - 1.018) / 0.018));
+                float photonSecondary = exp(-sq((rNorm - 1.068) / 0.044)) * 0.62;
                 float photonShimmer   = 0.92 + 0.08 * sin(aBH * 6.0 - uTimeParams.y * 2.6);
                 vec3 photonCol = mix(uDiskMid.rgb, uCoreHi.rgb, 0.76 + 0.24 * dopplerHot);
                 sceneCol += photonCol * (photonPrimary * 1.48 + photonSecondary) * doppler * photonShimmer * bhExcite;
@@ -549,7 +553,7 @@ void main() {
 
             float outerEdge = 5.10;
             float diskRadial = smoothstep(0.95, 1.14, rDisk) * (1.0 - smoothstep(1.65, outerEdge, rDisk));
-            float radPower = pow(clamp(1.26 / max(rDisk, 0.96), 0.0, 1.25), 1.15);
+            float radPower = spow(clamp(1.26 / max(rDisk, 0.96), 0.0, 1.25), 1.15);
 
             float frontSide = smoothstep(-0.04 * bhR, 0.07 * bhR, q.y);
             float diskVis   = max(horizonOcc, frontSide);
@@ -560,13 +564,13 @@ void main() {
             float arcCurve = 0.14 * bhR * exp(-xOverR * xOverR * 0.45);
             float dyFront = q.y - arcCurve;
             float beltWidth = bhR * mix(0.095, 0.145, smoothstep(0.0, 2.4, xOverR));
-            float frontBelt = exp(-pow(dyFront / beltWidth, 2.0))
+            float frontBelt = exp(-sq(dyFront / beltWidth))
                             * (1.0 - smoothstep(1.85, outerEdge * 0.96, xOverR));
             float beltFlow = 0.66 + 0.34 * vnoise(vec2(q.x * 5.2 - uTimeParams.y * 2.4, dyFront * 24.0 + rDisk * 2.0));
-            float beltCore = exp(-pow(dyFront / (beltWidth * 0.42), 2.0))
+            float beltCore = exp(-sq(dyFront / (beltWidth * 0.42)))
                            * (1.0 - smoothstep(1.25, outerEdge * 0.72, xOverR)) * 0.72;
 
-            float innerISCO = exp(-pow((rDisk - 1.18) / 0.24, 2.0)) * 0.78 * smoothstep(0.96, 1.05, rDisk);
+            float innerISCO = exp(-sq((rDisk - 1.18) / 0.24)) * 0.78 * smoothstep(0.96, 1.05, rDisk);
 
             diskInt = (
                 diskRadial * radPower * diskPlasma * 1.12
@@ -592,7 +596,7 @@ void main() {
         float rM2 = dot(dm, dm);
         if (rM2 < 0.08) {
             float rM = sqrt(rM2);
-            float mRing = exp(-pow((rM - 0.085) / 0.036, 2.0)) * uMouseData.z * clamp(uSpaceFlags.x, 0.3, 1.6) * 0.16;
+            float mRing = exp(-sq((rM - 0.085) / 0.036)) * uMouseData.z * clamp(uSpaceFlags.x, 0.3, 1.6) * 0.16;
             sceneCol += uCoreHi.rgb * mRing * (1.0 - uChargeData.z * 0.6);
         }
     }

@@ -21,6 +21,9 @@ Item {
     readonly property var presetMeta: AnserinWallpapers.scorpionPresets[cfg.preset] || AnserinWallpapers.scorpionPresets.blue
     readonly property bool isLive: active && visible
     readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || atlasImage.status === Image.Error
+        || codeTileImage.status === Image.Error
+        || crackAtlasImage.status === Image.Error
         || bgShader.status === ShaderEffect.Error
         || bodyShader.status === ShaderEffect.Error
         || tailShader.status === ShaderEffect.Error
@@ -217,16 +220,19 @@ Item {
         id: atlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-ramp-atlas.png"
         visible: false; smooth: true; mipmap: false; cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiScorpionWallpaper: atlasImage failed:", source)
     }
     Image {
         id: codeTileImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-code-tile.png"
         visible: false; smooth: true; cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiScorpionWallpaper: codeTileImage failed:", source)
     }
     Image {
         id: crackAtlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-crack-atlas.png"
         visible: false; smooth: true; mipmap: false; cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiScorpionWallpaper: crackAtlasImage failed:", source)
     }
 
     readonly property var neonRgbArr: Sim.hslToRgb(root.currentHue, root.currentSat, 58)

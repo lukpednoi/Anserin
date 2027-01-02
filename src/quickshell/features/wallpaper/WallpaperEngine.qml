@@ -96,7 +96,111 @@ ShellRoot {
                 // For live videos (Option 1A): cached poster backs VideoOutput (0% black flash), and we wait up to
                 // ~300 ms for the first decoded video frame so fast videos open live immediately while heavy 4K videos
                 // sweep cleanly onto the crisp poster and swap straight into live video once decoded.
-                readonly property bool softwareGraphics: GraphicsInfo.api === GraphicsInfo.Software
+                readonly property bool softwareGraphics: scene.GraphicsInfo.api === GraphicsInfo.Software
+                property bool blackFallbackA: false
+                property bool blackFallbackB: false
+                property int _asciiProbeRetries: 0
+                property string _asciiProbePath: ""
+                property string _asciiProbeVerifiedPath: ""
+                property int _asciiProbeLayer: -1
+
+                onPathAChanged: { blackFallbackA = false; if (activeLayer === 0) { _resetAsciiProbe(); _scheduleAsciiProbe(900); } }
+                onPathBChanged: { blackFallbackB = false; if (activeLayer === 1) { _resetAsciiProbe(); _scheduleAsciiProbe(900); } }
+                onActiveLayerChanged: { _resetAsciiProbe(); _scheduleAsciiProbe(900); }
+                onIsAnserinAChanged: if (!isAnserinA) blackFallbackA = false
+                onIsAnserinBChanged: if (!isAnserinB) blackFallbackB = false
+                onAnserinPausedChanged: if (!anserinPaused) _scheduleAsciiProbe(900)
+
+                function _resetAsciiProbe() {
+                    asciiProbeTimer.stop();
+                    barWindow._asciiProbeRetries = 0;
+                    barWindow._asciiProbeVerifiedPath = "";
+                }
+
+                function _scheduleAsciiProbe(delayMs) {
+                    const isA = barWindow.activeLayer === 0;
+                    const isAns = isA ? barWindow.isAnserinA : barWindow.isAnserinB;
+                    const p = isA ? barWindow.pathA : barWindow.pathB;
+                    const fb = isA ? barWindow.blackFallbackA : barWindow.blackFallbackB;
+                    if (!isAns || p === "" || fb || barWindow.softwareGraphics || barWindow.anserinPaused) return;
+                    if (typeof ThemeReveal !== "undefined" && ThemeReveal.covering) return;
+                    if (barWindow._asciiProbeVerifiedPath === p) return;
+                    const ldr = isA ? anserinLoaderA : anserinLoaderB;
+                    if (ldr.status !== Loader.Ready || ldr.item === null) return;
+                    asciiProbeTimer.interval = delayMs || 900;
+                    asciiProbeTimer.restart();
+                }
+
+                Connections {
+                    target: ThemeReveal
+                    function onCoveringChanged() {
+                        if (!ThemeReveal.covering) barWindow._scheduleAsciiProbe(900);
+                    }
+                }
+
+                Timer {
+                    id: asciiProbeTimer
+                    interval: 900
+                    repeat: false
+                    onTriggered: {
+                        const isA = barWindow.activeLayer === 0;
+                        const isAns = isA ? barWindow.isAnserinA : barWindow.isAnserinB;
+                        const targetPath = isA ? barWindow.pathA : barWindow.pathB;
+                        const fb = isA ? barWindow.blackFallbackA : barWindow.blackFallbackB;
+                        if (!isAns || targetPath === "" || fb || barWindow.softwareGraphics || barWindow.anserinPaused) return;
+                        if (barWindow.transitionProgress < 1.0) { barWindow._scheduleAsciiProbe(700); return; }
+                        if (typeof ThemeReveal !== "undefined" && ThemeReveal.covering) return;
+                        if (barWindow._asciiProbeVerifiedPath === targetPath) return;
+                        if (asciiProbeProc.running) { barWindow._scheduleAsciiProbe(500); return; }
+                        const ldr = isA ? anserinLoaderA : anserinLoaderB;
+                        if (ldr.status !== Loader.Ready || !ldr.item || !ldr.item.visible || ldr.item.width <= 16 || ldr.item.height <= 16) return;
+                        if (ldr.item.shaderFailed === true) return;
+                        const targetLayer = isA ? 0 : 1;
+                        const safeMon = String(barWindow.screen ? barWindow.screen.name : "mon").replace(/[^A-Za-z0-9._-]/g, "_");
+                        const ppmPath = Caching.getRunDir("tmp") + "/ascii_probe_" + safeMon + ".ppm";
+                        barWindow._asciiProbePath = targetPath;
+                        barWindow._asciiProbeLayer = targetLayer;
+                        ldr.item.grabToImage(function(res) {
+                            if (!res || barWindow.currentWallpaperPath !== targetPath) return;
+                            if (!res.saveToFile(ppmPath)) return;
+                            asciiProbeProc.ppmPath = ppmPath;
+                            asciiProbeProc.running = false;
+                            asciiProbeProc.running = true;
+                        }, Qt.size(32, 18));
+                    }
+                }
+
+                Process {
+                    id: asciiProbeProc
+                    running: false
+                    property string ppmPath: ""
+                    command: [
+                        "python3", "-c",
+                        "import os, sys\np = sys.argv[1]\ntry:\n    d = open(p, 'rb').read()\nfinally:\n    try: os.unlink(p)\n    except OSError: pass\ni, toks = 0, []\nwhile len(toks) < 4 and i < len(d):\n    while i < len(d) and d[i] in b' \\t\\r\\n': i += 1\n    if i < len(d) and d[i] == 35:\n        while i < len(d) and d[i] != 10: i += 1\n        continue\n    j = i\n    while j < len(d) and d[j] not in b' \\t\\r\\n': j += 1\n    toks.append(d[i:j]); i = j\nif i < len(d) and d[i] in b' \\t\\r\\n': i += 1\nbody = d[i:]\nprint(max(body) if (len(toks) == 4 and toks[0] == b'P6' and body) else -1)\n",
+                        ppmPath
+                    ]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            const layerPath = barWindow._asciiProbeLayer === 0 ? barWindow.pathA : barWindow.pathB;
+                            if (barWindow.currentWallpaperPath !== barWindow._asciiProbePath || layerPath !== barWindow._asciiProbePath) return;
+                            const maxVal = parseInt(this.text.trim(), 10);
+                            if (isNaN(maxVal) || maxVal < 0) return;
+                            if (maxVal > 2) {
+                                barWindow._asciiProbeVerifiedPath = barWindow._asciiProbePath;
+                                barWindow._asciiProbeRetries = 0;
+                                return;
+                            }
+                            if (barWindow._asciiProbeRetries < 1) {
+                                barWindow._asciiProbeRetries++;
+                                barWindow._scheduleAsciiProbe(1200);
+                            } else {
+                                console.warn("WallpaperEngine: ASCII wallpaper rendered black frame (" + barWindow._asciiProbePath + ", api=" + scene.GraphicsInfo.api + ", maxRGB=" + maxVal + "); switching to preview fallback");
+                                if (barWindow._asciiProbeLayer === 0) barWindow.blackFallbackA = true;
+                                else if (barWindow._asciiProbeLayer === 1) barWindow.blackFallbackB = true;
+                            }
+                        }
+                    }
+                }
                 readonly property bool mediaReady: {
                     if (barWindow.isPreloading || barWindow.transitionProgress < 1.0) return false;
                     const vid = barWindow.activeLayer === 0 ? barWindow.isVideoA : barWindow.isVideoB;
@@ -129,7 +233,11 @@ ShellRoot {
                     Wallpaper.registerEngine(screen ? screen.name : "", barWindow);
                     restorePoller.running = true;
                 }
-                Component.onDestruction: Wallpaper.unregisterEngine(screen ? screen.name : "", barWindow)
+                Component.onDestruction: {
+                    asciiProbeTimer.stop();
+                    asciiProbeProc.running = false;
+                    Wallpaper.unregisterEngine(screen ? screen.name : "", barWindow);
+                }
 
                 onCurrentWallpaperPathChanged: {
                     if (barWindow.screen && barWindow.screen.name) {
@@ -178,8 +286,11 @@ ShellRoot {
                             barWindow.posterB = "";
                             barWindow.isVideoA = false;
                             barWindow.isAnserinA = false;
+                            barWindow.blackFallbackA = false;
                             barWindow.isVideoB = false;
                             barWindow.isAnserinB = false;
+                            barWindow.blackFallbackB = false;
+                            barWindow._resetAsciiProbe();
                             barWindow.originalFileName = "";
                             barWindow.stopA();
                             barWindow.stopB();
@@ -734,7 +845,7 @@ ShellRoot {
                         }
 
                         readonly property bool showPosterA: barWindow.isVideoA && barWindow.posterA !== "" && !(videoLoaderA.item && videoLoaderA.item.frameRendered)
-                        readonly property bool anserinFallbackA: barWindow.isAnserinA && (barWindow.softwareGraphics || anserinLoaderA.status === Loader.Error || (anserinLoaderA.item !== null && anserinLoaderA.item.shaderFailed === true))
+                        readonly property bool anserinFallbackA: barWindow.isAnserinA && (barWindow.softwareGraphics || barWindow.blackFallbackA || anserinLoaderA.status === Loader.Error || (anserinLoaderA.item !== null && anserinLoaderA.item.shaderFailed === true))
                         onAnserinFallbackAChanged: {
                             if (anserinFallbackA && barWindow.softwareGraphics) {
                                 console.warn("WallpaperEngine: software graphics backend detected; falling back to preview for:", barWindow.pathA);
@@ -779,7 +890,7 @@ ShellRoot {
                         Loader {
                             id: anserinLoaderA
                             anchors.fill: parent
-                            active: barWindow.isAnserinA && barWindow.pathA !== "" && !barWindow.softwareGraphics
+                            active: barWindow.isAnserinA && barWindow.pathA !== "" && !barWindow.softwareGraphics && !barWindow.blackFallbackA
                             visible: barWindow.isAnserinA && !layerA.anserinFallbackA
                             source: {
                                 if (!active) return "";
@@ -802,6 +913,7 @@ ShellRoot {
                                 item.wallpaperId = Qt.binding(() => AnserinWallpapers.idFor(barWindow.pathA));
                                 item.pixelScale = Qt.binding(() => barWindow.pixelScale);
                                 item.active = Qt.binding(() => barWindow.isAnserinA && !barWindow.anserinPaused && (barWindow.activeLayer === 0 || barWindow.transitionProgress < 1.0));
+                                barWindow._scheduleAsciiProbe(900);
                             }
                         }
                     }
@@ -823,7 +935,7 @@ ShellRoot {
                         }
 
                         readonly property bool showPosterB: barWindow.isVideoB && barWindow.posterB !== "" && !(videoLoaderB.item && videoLoaderB.item.frameRendered)
-                        readonly property bool anserinFallbackB: barWindow.isAnserinB && (barWindow.softwareGraphics || anserinLoaderB.status === Loader.Error || (anserinLoaderB.item !== null && anserinLoaderB.item.shaderFailed === true))
+                        readonly property bool anserinFallbackB: barWindow.isAnserinB && (barWindow.softwareGraphics || barWindow.blackFallbackB || anserinLoaderB.status === Loader.Error || (anserinLoaderB.item !== null && anserinLoaderB.item.shaderFailed === true))
                         onAnserinFallbackBChanged: {
                             if (anserinFallbackB && barWindow.softwareGraphics) {
                                 console.warn("WallpaperEngine: software graphics backend detected; falling back to preview for:", barWindow.pathB);
@@ -868,7 +980,7 @@ ShellRoot {
                         Loader {
                             id: anserinLoaderB
                             anchors.fill: parent
-                            active: barWindow.isAnserinB && barWindow.pathB !== "" && !barWindow.softwareGraphics
+                            active: barWindow.isAnserinB && barWindow.pathB !== "" && !barWindow.softwareGraphics && !barWindow.blackFallbackB
                             visible: barWindow.isAnserinB && !layerB.anserinFallbackB
                             source: {
                                 if (!active) return "";
@@ -891,6 +1003,7 @@ ShellRoot {
                                 item.wallpaperId = Qt.binding(() => AnserinWallpapers.idFor(barWindow.pathB));
                                 item.pixelScale = Qt.binding(() => barWindow.pixelScale);
                                 item.active = Qt.binding(() => barWindow.isAnserinB && !barWindow.anserinPaused && (barWindow.activeLayer === 1 || barWindow.transitionProgress < 1.0));
+                                barWindow._scheduleAsciiProbe(900);
                             }
                         }
                     }

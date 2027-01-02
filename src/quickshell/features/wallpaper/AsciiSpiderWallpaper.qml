@@ -20,6 +20,9 @@ Item {
     readonly property var presetMeta: AnserinWallpapers.spiderPresets[cfg.preset] || AnserinWallpapers.spiderPresets.crimson
     readonly property bool isLive: active && visible
     readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || atlasImage.status === Image.Error
+        || codeTileImage.status === Image.Error
+        || silkAtlasImage.status === Image.Error
         || webStaticPass.status === ShaderEffect.Error
         || bgShader.status === ShaderEffect.Error
     readonly property real baseScale: Sim.getBaseScale(Math.max(1, width), Math.max(1, height))
@@ -281,16 +284,19 @@ Item {
         id: atlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-ramp-atlas.png"
         visible: false; smooth: true; mipmap: false; cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiSpiderWallpaper: atlasImage failed:", source)
     }
     Image {
         id: codeTileImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-code-tile.png"
         visible: false; smooth: true; cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiSpiderWallpaper: codeTileImage failed:", source)
     }
     Image {
         id: silkAtlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-spider-silk-atlas.png"
         visible: false; smooth: true; mipmap: false; cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiSpiderWallpaper: silkAtlasImage failed:", source)
     }
 
     // Pass 0: Cached static pure-white full-screen orb-web (live: false -> 0.0% steady-state GPU!)

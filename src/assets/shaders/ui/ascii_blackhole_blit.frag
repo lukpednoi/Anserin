@@ -18,6 +18,10 @@ layout(std140, binding = 0) uniform buf {
 layout(binding = 1) uniform sampler2D uCellTex;
 layout(binding = 2) uniform sampler2D uAtlas;
 
+float sq(float x) { return x * x; }
+float spow(float x, float y) { return x <= 0.0 ? 0.0 : pow(x, y); }
+
+
 float hash21(vec2 p) {
     p = fract(p * vec2(234.34, 435.345));
     p += dot(p, p + 34.23);
@@ -45,7 +49,7 @@ void main() {
 
     float rampLen = max(2.0, uGridGlow.w);
     float jitter = (hash21(cellIdx) - 0.5) * 0.016;
-    float tone = clamp(pow(clamp(luma + jitter, 0.0, 1.25), 0.80), 0.0, 1.0);
+    float tone = clamp(spow(clamp(luma + jitter, 0.0, 1.25), 0.80), 0.0, 1.0);
     float glyphIdx = floor(tone * (rampLen - 0.001));
 
     vec2 atlasUV = vec2((glyphIdx + clamp(cellLocal.x, 0.02, 0.98)) / rampLen, clamp(cellLocal.y, 0.02, 0.98));

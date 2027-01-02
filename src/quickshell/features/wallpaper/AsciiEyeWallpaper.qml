@@ -14,7 +14,9 @@ Item {
     readonly property var cfg: AnserinWallpapers.settingsFor(wallpaperId)
     readonly property var palette: AnserinWallpapers.eyePresets[cfg.preset] || AnserinWallpapers.eyePresets.original
     readonly property bool isLive: active && visible
-    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software || eyeShader.status === ShaderEffect.Error
+    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || atlasImage.status === Image.Error
+        || eyeShader.status === ShaderEffect.Error
 
     // Reference-counted CursorTracker subscription (0% CPU when not active)
     property bool _tracking: false
@@ -216,6 +218,7 @@ Item {
         smooth: true
         mipmap: false
         cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiEyeWallpaper: atlasImage failed:", source)
     }
 
     // Full-screen GPU fragment shader rendering the 3D ASCII eye at native resolution

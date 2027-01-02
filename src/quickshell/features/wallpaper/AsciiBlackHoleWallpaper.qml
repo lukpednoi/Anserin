@@ -16,6 +16,7 @@ Item {
     readonly property var palette: AnserinWallpapers.blackHolePresets[cfg.preset] || AnserinWallpapers.blackHolePresets.white
     readonly property bool isLive: active && visible
     readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || atlasImage.status === Image.Error
         || fieldPass.status === ShaderEffect.Error
         || bhShader.status === ShaderEffect.Error
     readonly property string screenName: screen ? screen.name : ""
@@ -279,6 +280,7 @@ Item {
         smooth: true
         mipmap: false
         cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiBlackHoleWallpaper: atlasImage failed:", source)
     }
 
     // 2-Pass Cell-Resolution GPU Pipeline (~65x fewer field fragments on Intel iGPU!):

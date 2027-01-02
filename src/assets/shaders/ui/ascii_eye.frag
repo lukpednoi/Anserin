@@ -29,6 +29,10 @@ layout(std140, binding = 0) uniform buf {
 
 layout(binding = 1) uniform sampler2D uAtlas;
 
+float sq(float x) { return x * x; }
+float spow(float x, float y) { return x <= 0.0 ? 0.0 : pow(x, y); }
+
+
 float cellHash(vec2 cell) {
     vec2 p = fract(cell * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -44,7 +48,7 @@ vec2 sampleIrisPattern(float phi, float t, float time) {
     float f4 = cos(phi * 11.0 + 1.3 * sin(t * 5.0));
 
     float fibers = 0.5 + 0.24 * f1 + 0.16 * f2 + 0.10 * f3 + 0.08 * f4;
-    float collarette = exp(-pow((t - 0.18) / 0.14, 2.0));
+    float collarette = exp(-sq((t - 0.18) / 0.14));
     float shimmer = 0.04 * sin(time * 2.1 + phi * 6.0 - t * 8.0);
     return vec2(clamp(fibers + shimmer, 0.0, 1.0), collarette);
 }
@@ -107,8 +111,8 @@ void main() {
 
     float cornerTaper = max(0.0, 1.0 - absU * absU);
     float cornerTilt = -u * eyeRx * 0.038;
-    float archTop = pow(cornerTaper, 0.78) * upperOpen;
-    float archBot = pow(cornerTaper, 0.88) * lowerOpen;
+    float archTop = spow(cornerTaper, 0.78) * upperOpen;
+    float archBot = spow(cornerTaper, 0.88) * lowerOpen;
 
     float yTop = cornerTilt - archTop + gazeLidShiftY * 0.28 * cornerTaper;
     float yBot = cornerTilt + archBot + gazeLidShiftY * 0.18 * cornerTaper;
@@ -158,7 +162,7 @@ void main() {
 
     vec3 lightDir = vec3(-0.26, -0.28, 0.92);
     float ndl = clamp(dot(vec3(nx, ny, nz), lightDir), 0.0, 1.0);
-    float sphereShade = 0.56 + 0.44 * pow(ndl, 0.72);
+    float sphereShade = 0.56 + 0.44 * spow(ndl, 0.72);
 
     const float irisAngle = 0.56;
     vec3 col = vec3(0.0);
@@ -205,7 +209,7 @@ void main() {
         lum = (0.66 + 0.30 * fRich + 0.16 * collarette) * limbalDark * (0.78 + 0.22 * sphereShade);
 
         float specDot = clamp(dot(vec3(nx, ny, nz), vec3(-0.34, -0.38, 0.86)), 0.0, 1.0);
-        float spec = pow(specDot, 20.0);
+        float spec = spow(specDot, 20.0);
         if (spec > 0.04) {
             col = mix(col, uSpecTint.rgb, spec * 0.88);
             lum = min(1.0, lum + spec * 0.35);

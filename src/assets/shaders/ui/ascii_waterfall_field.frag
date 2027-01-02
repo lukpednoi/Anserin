@@ -35,6 +35,10 @@ layout(std140, binding = 0) uniform buf {
 
 layout(binding = 1) uniform sampler2D uStaticTex;
 
+float sq(float x) { return x * x; }
+float spow(float x, float y) { return x <= 0.0 ? 0.0 : pow(x, y); }
+
+
 float hash11(float p) {
     p = fract(p * 0.1031);
     p *= p + 33.33;
@@ -83,12 +87,30 @@ float sdSeg(vec2 p, vec2 a, vec2 b) {
 
 float lumToGlyph(float lum) {
     float l = clamp(lum, 0.0, 1.0);
-    return floor(pow(l, 0.92) * 22.0 + 1.0);
+    return floor(spow(l, 0.92) * 22.0 + 1.0);
 }
 
 float rightCliffTopYFast(float sx) {
     float t = clamp((sx - 0.130) / 0.80, 0.0, 1.0);
-    return 0.162 - 0.082 * pow(t, 0.84) - 0.012 * t + 0.011 * cos(sx * 7.2 - 0.4);
+    return 0.162 - 0.082 * spow(t, 0.84) - 0.012 * t + 0.011 * cos(sx * 7.2 - 0.4);
+}
+
+void evalHangingVine(vec2 p, float vx, float vl, float fi, float sway, float aa, inout float m, inout float shade) {
+    if (abs(p.x - vx) > 0.032) return;
+    float topY = rightCliffTopYFast(vx) - 0.006;
+    float dy = p.y - topY;
+    if (dy >= -0.012 && dy <= vl + 0.020) {
+        float frac = clamp(dy / vl, 0.0, 1.0);
+        float xOff = sway * frac * frac + 0.005 * sin(dy * 38.0 + fi * 2.4);
+        float dx = abs(p.x - (vx + xOff));
+        float thick = mix(0.015, 0.0025, spow(frac, 0.82));
+        float leafN = (vnoise(vec2(p.x * 130.0, p.y * 92.0 + fi * 7.0)) - 0.5) * 0.012;
+        float vm = smoothstep(thick + aa * 1.5, thick - aa * 1.2, dx + leafN) * smoothstep(1.02, 0.88, frac);
+        if (vm > m) {
+            m = vm;
+            shade = clamp(0.78 - frac * 0.32 - dx * 24.0 + leafN * 24.0, 0.18, 0.96);
+        }
+    }
 }
 
 float evalRightVines(vec2 p, float uTime, float aa, out float shade) {
@@ -105,26 +127,14 @@ float evalRightVines(vec2 p, float uTime, float aa, out float shade) {
         if (gm > m) { m = gm; shade = clamp(0.76 - (p.y - sagY) * 14.0 + leaf * 16.0, 0.22, 0.96); }
     }
 
-    float vx[8] = float[8](0.236, 0.262, 0.285, 0.312, 0.440, 0.468, 0.655, 0.785);
-    float vl[8] = float[8](0.125, 0.185, 0.245, 0.155, 0.140, 0.195, 0.150, 0.175);
-    for (int i = 0; i < 8; i++) {
-        float fi = float(i);
-        if (abs(p.x - vx[i]) > 0.032) continue;
-        float topY = rightCliffTopYFast(vx[i]) - 0.006;
-        float dy = p.y - topY;
-        if (dy >= -0.012 && dy <= vl[i] + 0.020) {
-            float frac = clamp(dy / vl[i], 0.0, 1.0);
-            float xOff = sway * frac * frac + 0.005 * sin(dy * 38.0 + fi * 2.4);
-            float dx = abs(p.x - (vx[i] + xOff));
-            float thick = mix(0.015, 0.0025, pow(frac, 0.82));
-            float leafN = (vnoise(vec2(p.x * 130.0, p.y * 92.0 + fi * 7.0)) - 0.5) * 0.012;
-            float vm = smoothstep(thick + aa * 1.5, thick - aa * 1.2, dx + leafN) * smoothstep(1.02, 0.88, frac);
-            if (vm > m) {
-                m = vm;
-                shade = clamp(0.78 - frac * 0.32 - dx * 24.0 + leafN * 24.0, 0.18, 0.96);
-            }
-        }
-    }
+    evalHangingVine(p, 0.236, 0.125, 0.0, sway, aa, m, shade);
+    evalHangingVine(p, 0.262, 0.185, 1.0, sway, aa, m, shade);
+    evalHangingVine(p, 0.285, 0.245, 2.0, sway, aa, m, shade);
+    evalHangingVine(p, 0.312, 0.155, 3.0, sway, aa, m, shade);
+    evalHangingVine(p, 0.440, 0.140, 4.0, sway, aa, m, shade);
+    evalHangingVine(p, 0.468, 0.195, 5.0, sway, aa, m, shade);
+    evalHangingVine(p, 0.655, 0.150, 6.0, sway, aa, m, shade);
+    evalHangingVine(p, 0.785, 0.175, 7.0, sway, aa, m, shade);
 
     if (p.x > 0.62) {
         float bx1 = p.x - 0.92;
@@ -146,7 +156,7 @@ float evalRippleSlot(vec2 p, vec4 rp) {
     float rDist = length(rd);
     float front = rp.z * 0.14;
     if (abs(rDist - front) > 0.09) return 0.0;
-    return exp(-pow((rDist - front) * 46.0, 2.0)) * exp(-rp.z * 1.1) * rp.w * 0.88;
+    return exp(-sq((rDist - front) * 46.0)) * exp(-rp.z * 1.1) * rp.w * 0.88;
 }
 
 // Sculpted Anserin White Call Duck (Bench & Swimming) with Beak-Open Quack Animation!
@@ -323,7 +333,7 @@ void main() {
         float cld1 = fbm2(vec2(sx * 3.2 - uTime * 0.016, sy * 9.5 + 1.2));
         float cld2 = vnoise(vec2(sx * 7.0 - uTime * 0.024 + 4.1, sy * 16.0));
         float cld = smoothstep(0.46, 0.78, cld1 * 0.70 + cld2 * 0.34) * smoothstep(0.22, 0.04, sy);
-        float crestCloud = exp(-pow((sx + 0.005) / 0.095, 2.0) - pow((sy - 0.145) / 0.055, 2.0));
+        float crestCloud = exp(-sq((sx + 0.005) / 0.095) - sq((sy - 0.145) / 0.055));
         cld = clamp(max(cld, crestCloud * 0.82), 0.0, 1.0);
         vec3 cldDay = mix(vec3(0.98, 0.99, 1.00), vec3(0.96, 0.89, 0.85), uWinter);
         vec3 cldNight = vec3(0.24, 0.32, 0.54);
@@ -365,7 +375,7 @@ void main() {
             float dStar = sdSeg(p, tail, head);
             float along = clamp(dot(p - tail, dir) / 0.115, 0.0, 1.0);
             float env = sin(clamp(age, 0.0, 1.0) * 3.14159);
-            float streak = smoothstep(0.0045 + aa, 0.0008, dStar) * pow(along, 1.35) * env * smoothstep(0.20, 0.65, uNight);
+            float streak = smoothstep(0.0045 + aa, 0.0008, dStar) * spow(along, 1.35) * env * smoothstep(0.20, 0.65, uNight);
             if (streak > 0.05) {
                 rgb = mix(rgb, vec3(1.0, 0.99, 0.95), streak);
                 ch = (along > 0.78) ? 30.0 : 28.0;
@@ -405,7 +415,7 @@ void main() {
             float s3 = vnoise(vec2(sx * 150.0 - 9.4, sy * 12.0 - flowT * 5.30));
             float streak = clamp(s1 * 0.48 + s2 * 0.34 + s3 * 0.24, 0.0, 1.0);
 
-            float centerRush = exp(-pow((wfU - 0.48) / 0.18, 2.0)) * 0.28;
+            float centerRush = exp(-sq((wfU - 0.48) / 0.18)) * 0.28;
             float wallShadow = smoothstep(0.0, 0.14, wfU) * smoothstep(1.0, 0.86, wfU);
             float crestFoam  = exp(-wfVNorm * 14.0) * 0.42;
             float baseChurn  = smoothstep(0.65, 1.0, wfVNorm) * 0.34;
@@ -414,7 +424,7 @@ void main() {
 
             vec3 wfDeep = mix(mix(vec3(0.32, 0.58, 0.85), vec3(0.42, 0.57, 0.78), uWinter), vec3(0.22, 0.32, 0.60), uNight);
             vec3 wfFoam = mix(mix(vec3(0.90, 0.97, 1.00), vec3(0.88, 0.94, 0.99), uWinter), vec3(0.78, 0.88, 1.00), uNight);
-            vec3 wfCol  = mix(wfDeep, wfFoam, pow(foam, 1.12));
+            vec3 wfCol  = mix(wfDeep, wfFoam, spow(foam, 1.12));
             wfCol = mix(wfCol, vec3(0.74, 0.62, 0.78), dusk * 0.16);
             rgb = mix(rgb, wfCol, wfMask);
             if (wfMask > 0.35) {
@@ -449,8 +459,8 @@ void main() {
             float dd = length(dp);
             if (dd < 0.15) {
                 float wph = uSwimDuckEx.z;
-                float wakeRing1 = exp(-pow((dd - fract(wph) * 0.088) * 62.0, 2.0)) * (1.0 - fract(wph));
-                float wakeRing2 = exp(-pow((dd - fract(wph + 0.5) * 0.088) * 62.0, 2.0)) * (1.0 - fract(wph + 0.5));
+                float wakeRing1 = exp(-sq((dd - fract(wph) * 0.088) * 62.0)) * (1.0 - fract(wph));
+                float wakeRing2 = exp(-sq((dd - fract(wph + 0.5) * 0.088) * 62.0)) * (1.0 - fract(wph + 0.5));
                 float backX = -(p.x - uSwimDuck.x) * uSwimDuck.z;
                 float wakeY = abs((p.y - (uSwimDuck.y + 0.012)) * 2.8);
                 float vWake = smoothstep(0.014, 0.002, abs(wakeY - backX * 0.42))
@@ -460,14 +470,14 @@ void main() {
             float rx = p.x - uSwimDuck.x + 0.003 * sin(sy * 280.0 - flowT * 5.0);
             float ry = p.y - (uSwimDuck.y + 0.010);
             if (ry > 0.0 && ry < 0.032 && abs(rx) < 0.038) {
-                float bodyR = exp(-pow(rx / 0.022, 2.0)) * smoothstep(0.030, 0.003, ry) * 0.42;
-                float billR = exp(-pow((rx - uSwimDuck.z * 0.024) / 0.009, 2.0)) * smoothstep(0.022, 0.004, ry) * 0.35;
+                float bodyR = exp(-sq(rx / 0.022)) * smoothstep(0.030, 0.003, ry) * 0.42;
+                float billR = exp(-sq((rx - uSwimDuck.z * 0.024) / 0.009)) * smoothstep(0.022, 0.004, ry) * 0.35;
                 duckReflAmt = clamp(bodyR + billR, 0.0, 0.52);
                 duckReflTint = mix(vec3(0.95, 0.97, 1.0), vec3(0.98, 0.68, 0.28), billR / max(bodyR + billR, 0.001));
             }
         }
 
-        float centerRefl = exp(-pow((sx - 0.03) / 0.16, 2.0)) * (0.55 + 0.45 * smoothstep(0.98, 0.78, sy));
+        float centerRefl = exp(-sq((sx - 0.03) / 0.16)) * (0.55 + 0.45 * smoothstep(0.98, 0.78, sy));
         float wLit = clamp(shimmer * 0.58 + centerRefl * 0.42 + ripGlow * 0.55, 0.0, 1.0);
         vec3 wDeep = mix(mix(vec3(0.24, 0.44, 0.66), vec3(0.28, 0.41, 0.60), uWinter), vec3(0.10, 0.16, 0.35), uNight);
         vec3 wHi   = mix(mix(vec3(0.86, 0.95, 1.00), vec3(0.88, 0.94, 0.99), uWinter), vec3(0.64, 0.76, 0.97), uNight);
@@ -495,7 +505,7 @@ void main() {
         if (mShape > 0.04) {
             float mNoise1 = fbm2(vec2(sx * 9.0 - flowT * 0.12, sy * 10.5 + flowT * 0.55));
             float mNoise2 = vnoise(vec2(sx * 20.0 + flowT * 0.18, sy * 20.0 + flowT * 0.85));
-            float mistAlpha = clamp(pow(clamp(mShape, 0.0, 1.3), 1.15) * (0.55 + 0.58 * mNoise1 + 0.22 * mNoise2) * 0.68 * uMist, 0.0, 0.88);
+            float mistAlpha = clamp(spow(clamp(mShape, 0.0, 1.3), 1.15) * (0.55 + 0.58 * mNoise1 + 0.22 * mNoise2) * 0.68 * uMist, 0.0, 0.88);
             if (mistAlpha > 0.03) {
                 float mTopLit = clamp(0.68 + (0.76 - sy) * 3.0 + (mNoise2 - 0.5) * 0.35, 0.35, 1.0);
                 vec3 mistDay = mix(vec3(0.76, 0.86, 0.96), vec3(0.96, 0.99, 1.00), mTopLit);
@@ -540,7 +550,7 @@ void main() {
         vec2 spH = hash22(spId + vec2(4.2, 9.1));
         if (spH.x > 0.90) {
             float dSp = length(spUv - (spH - 0.5) * 0.55);
-            float env = exp(-pow(sx / 0.17, 2.0)) * smoothstep(0.58, 0.72, sy) * smoothstep(0.84, 0.75, sy);
+            float env = exp(-sq(sx / 0.17)) * smoothstep(0.58, 0.72, sy) * smoothstep(0.84, 0.75, sy);
             float spark = smoothstep(0.22, 0.05, dSp) * env * uMist;
             if (spark > 0.18) {
                 rgb = mix(rgb, mix(vec3(0.95, 0.99, 1.0), vec3(0.84, 0.91, 1.0), uNight), spark * 0.85);
@@ -605,7 +615,7 @@ void main() {
                            0.14 * cos(uTime * (0.7 + 0.3 * fH.x) + fH.y * 12.0));
                 float dff = length(fUv - center);
                 if (dff < 0.28) {
-                    float pulse = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (2.0 + 1.8 * fH.y) + fH.x * 24.0), 2.0);
+                    float pulse = 0.35 + 0.65 * sq(0.5 + 0.5 * sin(uTime * (2.0 + 1.8 * fH.y) + fH.x * 24.0));
                     float glow = exp(-dff * dff * 88.0) * pulse * ffVis;
                     float core = smoothstep(0.042, 0.012, dff) * pulse * ffVis;
                     rgb += vec3(1.00, 0.84, 0.36) * glow * 0.78;
@@ -618,7 +628,7 @@ void main() {
         }
     }
 
-    float vig = 1.0 - 0.11 * pow(abs(qt_TexCoord0.x - 0.5) * 2.0, 2.8);
+    float vig = 1.0 - 0.11 * spow(abs(qt_TexCoord0.x - 0.5) * 2.0, 2.8);
     rgb = clamp(rgb * vig, 0.0, 1.0);
 
     float glyphNorm = (clamp(floor(ch + 0.5), 0.0, 31.0) + 0.5) / 32.0;

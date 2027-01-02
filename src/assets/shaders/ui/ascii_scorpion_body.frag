@@ -104,6 +104,14 @@ void evalLeg(vec2 worldP, vec2 hip, vec2 knee, vec2 foot, float sc, float pairId
     stampPlate(worldP, knee, atan(knee.y - hip.y, knee.x - hip.x), 5.8 * sc, 5.0 * sc, 1.08, 0.16, val, ridge);
 }
 
+void stampCarapacePlate(vec2 loc, float fi, float bend, float sc, float rx, float ry, float hollow,
+                        inout float val, inout float ridge) {
+    float px = (46.0 - fi * 16.5) * sc;
+    float py = bend * fi * fi * 0.65 * sc;
+    float pa = bend * fi * 0.08;
+    stampPlate(loc, vec2(px, py), pa, rx * sc, ry * sc, 1.14, hollow, val, ridge);
+}
+
 void main() {
     float cellW = max(4.0, uGrid.x);
     float cellH = max(6.0, uGrid.y);
@@ -185,15 +193,14 @@ void main() {
     // 3. Sculpted 8-Plate Armored Carapace + Mandibles (in local space with gentle spine curve)
     if (abs(loc.y) < 48.0 * sc && loc.x > -90.0 * sc && loc.x < 82.0 * sc) {
         float bend = uAnim.y;
-        const float plateRx[8] = float[8](16.5, 13.0, 12.6, 12.6, 12.0, 11.2, 10.4, 9.4);
-        const float plateRy[8] = float[8](23.5, 29.5, 31.5, 30.0, 26.5, 22.0, 17.5, 13.5);
-        for (int i = 0; i < 8; i++) {
-            float fi = float(i);
-            float px = (46.0 - fi * 16.5) * sc;
-            float py = bend * fi * fi * 0.65 * sc;
-            float pa = bend * fi * 0.08;
-            stampPlate(loc, vec2(px, py), pa, plateRx[i] * sc, plateRy[i] * sc, 1.14, i == 0 ? 0.22 : 0.28, val, ridge);
-        }
+        stampCarapacePlate(loc, 0.0, bend, sc, 16.5, 23.5, 0.22, val, ridge);
+        stampCarapacePlate(loc, 1.0, bend, sc, 13.0, 29.5, 0.28, val, ridge);
+        stampCarapacePlate(loc, 2.0, bend, sc, 12.6, 31.5, 0.28, val, ridge);
+        stampCarapacePlate(loc, 3.0, bend, sc, 12.6, 30.0, 0.28, val, ridge);
+        stampCarapacePlate(loc, 4.0, bend, sc, 12.0, 26.5, 0.28, val, ridge);
+        stampCarapacePlate(loc, 5.0, bend, sc, 11.2, 22.0, 0.28, val, ridge);
+        stampCarapacePlate(loc, 6.0, bend, sc, 10.4, 17.5, 0.28, val, ridge);
+        stampCarapacePlate(loc, 7.0, bend, sc,  9.4, 13.5, 0.28, val, ridge);
         // Mandibles (symmetric)
         vec2 symM = vec2(loc.x, abs(loc.y));
         stampLimb(symM, vec2(46.0, 0.0) * sc, vec2(64.0, 8.0) * sc, 5.8 * sc, 2.4 * sc, 1.02, 1.06, val, ridge);

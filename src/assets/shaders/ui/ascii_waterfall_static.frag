@@ -23,6 +23,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 uTreeHi;      // rgb: tree highlight foliage color
 };
 
+float sq(float x) { return x * x; }
+float spow(float x, float y) { return x <= 0.0 ? 0.0 : pow(x, y); }
+
+
 float hash11(float p) {
     p = fract(p * 0.1031);
     p *= p + 33.33;
@@ -75,12 +79,12 @@ float sdBox(vec2 p, vec2 b) {
 
 float lumToGlyph(float lum) {
     float l = clamp(lum, 0.0, 1.0);
-    return floor(pow(l, 0.92) * 22.0 + 1.0);
+    return floor(spow(l, 0.92) * 22.0 + 1.0);
 }
 
 float leftCliffTopY(float sx) {
     float t = clamp((-0.110 - sx) / 0.80, 0.0, 1.0);
-    float base = 0.168 - 0.088 * pow(t, 0.82) - 0.015 * t;
+    float base = 0.168 - 0.088 * spow(t, 0.82) - 0.015 * t;
     float ridge = 0.013 * sin(sx * 7.8 + 0.8)
                 + 0.007 * (vnoise(vec2(sx * 16.0, 2.3)) - 0.5)
                 + 0.003 * (vnoise(vec2(sx * 48.0, 6.1)) - 0.5);
@@ -89,7 +93,7 @@ float leftCliffTopY(float sx) {
 
 float rightCliffTopY(float sx) {
     float t = clamp((sx - 0.130) / 0.80, 0.0, 1.0);
-    float base = 0.162 - 0.082 * pow(t, 0.84) - 0.012 * t;
+    float base = 0.162 - 0.082 * spow(t, 0.84) - 0.012 * t;
     float ridge = 0.011 * cos(sx * 7.2 - 0.4)
                 + 0.007 * (vnoise(vec2(sx * 15.0, 5.1)) - 0.5)
                 + 0.003 * (vnoise(vec2(sx * 45.0, 9.2)) - 0.5);
@@ -98,7 +102,7 @@ float rightCliffTopY(float sx) {
 
 float leftCliffEdgeX(float sy) {
     float t = clamp((sy - 0.168) / 0.62, 0.0, 1.0);
-    float curve = -0.110 - 0.115 * pow(t, 1.15);
+    float curve = -0.110 - 0.115 * spow(t, 1.15);
     float crag = 0.009 * (vnoise(vec2(sy * 20.0, 1.7)) - 0.5)
                + 0.004 * (vnoise(vec2(sy * 56.0, 4.3)) - 0.5);
     return curve + crag;
@@ -126,8 +130,8 @@ float streamSdf(float sx, float sy) {
     float dPool = (length(poolD) - 1.0) * 0.125;
 
     float st = clamp((sy - 0.820) / 0.185, 0.0, 1.0);
-    float center = 0.048 - 0.052 * sin(st * 3.40) + 0.068 * pow(st, 1.40);
-    float halfW = mix(0.056, 0.132, pow(st, 1.08))
+    float center = 0.048 - 0.052 * sin(st * 3.40) + 0.068 * spow(st, 1.40);
+    float halfW = mix(0.056, 0.132, spow(st, 1.08))
                 + 0.009 * sin(sy * 32.0)
                 + 0.003 * (vnoise(vec2(sx * 40.0, sy * 65.0)) - 0.5);
     float dStream = abs(sx - center) - halfW;
@@ -175,12 +179,15 @@ float evalCliffTopTrees(vec2 p, float aa, out float shade) {
     if (p.x < -0.08) {
         float t0 = evalLeafyTree(p, vec2(-0.195, leftCliffTopY(-0.195) + 0.008), 0.056, 0.044, 1.1, aa, sh);
         if (t0 > m) { m = t0; shade = sh; }
-        float px[9] = float[9](-0.268, -0.325, -0.372, -0.455, -0.505, -0.585, -0.660, -0.742, -0.828);
-        float ph[9] = float[9]( 0.052,  0.095,  0.074,  0.088,  0.112,  0.068,  0.096,  0.078,  0.105);
-        for (int i = 0; i < 9; i++) {
-            float pm = evalPine(p, vec2(px[i], leftCliffTopY(px[i]) + 0.010), ph[i], ph[i] * 0.44, float(i) + 2.3, aa, sh);
-            if (pm > m) { m = pm; shade = sh; }
-        }
+        float lp0 = evalPine(p, vec2(-0.268, leftCliffTopY(-0.268) + 0.010), 0.052, 0.052 * 0.44,  2.3, aa, sh); if (lp0 > m) { m = lp0; shade = sh; }
+        float lp1 = evalPine(p, vec2(-0.325, leftCliffTopY(-0.325) + 0.010), 0.095, 0.095 * 0.44,  3.3, aa, sh); if (lp1 > m) { m = lp1; shade = sh; }
+        float lp2 = evalPine(p, vec2(-0.372, leftCliffTopY(-0.372) + 0.010), 0.074, 0.074 * 0.44,  4.3, aa, sh); if (lp2 > m) { m = lp2; shade = sh; }
+        float lp3 = evalPine(p, vec2(-0.455, leftCliffTopY(-0.455) + 0.010), 0.088, 0.088 * 0.44,  5.3, aa, sh); if (lp3 > m) { m = lp3; shade = sh; }
+        float lp4 = evalPine(p, vec2(-0.505, leftCliffTopY(-0.505) + 0.010), 0.112, 0.112 * 0.44,  6.3, aa, sh); if (lp4 > m) { m = lp4; shade = sh; }
+        float lp5 = evalPine(p, vec2(-0.585, leftCliffTopY(-0.585) + 0.010), 0.068, 0.068 * 0.44,  7.3, aa, sh); if (lp5 > m) { m = lp5; shade = sh; }
+        float lp6 = evalPine(p, vec2(-0.660, leftCliffTopY(-0.660) + 0.010), 0.096, 0.096 * 0.44,  8.3, aa, sh); if (lp6 > m) { m = lp6; shade = sh; }
+        float lp7 = evalPine(p, vec2(-0.742, leftCliffTopY(-0.742) + 0.010), 0.078, 0.078 * 0.44,  9.3, aa, sh); if (lp7 > m) { m = lp7; shade = sh; }
+        float lp8 = evalPine(p, vec2(-0.828, leftCliffTopY(-0.828) + 0.010), 0.105, 0.105 * 0.44, 10.3, aa, sh); if (lp8 > m) { m = lp8; shade = sh; }
     }
 
     if (p.x > 0.12) {
@@ -244,6 +251,24 @@ float evalFramingBushes(vec2 p, out float shade) {
     return m;
 }
 
+void evalCanopyPuff(vec2 ps, vec4 pf, vec2 lightDir, float nBlossom, float microDapple, float aa,
+                    inout float bestCover, inout float bestLight) {
+    vec2 dp = ps - pf.xy;
+    float dist = length(dp * vec2(0.80, 1.18)) + nBlossom;
+    float mask = smoothstep(pf.z + aa * 1.9, pf.z - aa * 2.2, dist);
+    if (mask > 0.02) {
+        float ndl = clamp(dot(normalize(dp / max(pf.z, 0.001) + vec2(0.0001)), lightDir) * 0.58 + 0.55, 0.0, 1.0);
+        float rim = smoothstep(pf.z, pf.z * 0.22, dist);
+        float puffL = clamp(pf.w * (0.42 + 0.58 * ndl) * (0.72 + 0.28 * rim) + microDapple, 0.05, 1.0);
+        if (mask * (0.36 + puffL) > bestCover * (0.36 + bestLight)) {
+            bestCover = max(bestCover, mask);
+            bestLight = mix(bestLight, puffL, mask);
+        } else {
+            bestCover = max(bestCover, mask);
+        }
+    }
+}
+
 // Grand Japanese Spreading Hero Tree (1A: 26 layered blossom/leaf clusters + 14 sculpted boughs)
 vec3 evalHeroTree(vec2 ps, float uNight, float aa) {
     vec3 res = vec3(0.0);
@@ -256,7 +281,7 @@ vec3 evalHeroTree(vec2 ps, float uNight, float aa) {
     vec2 b3 = vec2(-0.292, 0.508);
 
     float t1 = clamp((b0.y - ps.y) / max(b0.y - b1.y, 0.001), 0.0, 1.0);
-    float r1 = mix(0.0205, 0.0145, t1) + 0.0095 * pow(max(0.0, 1.0 - t1 * 3.4), 2.0);
+    float r1 = mix(0.0205, 0.0145, t1) + 0.0095 * sq(max(0.0, 1.0 - t1 * 3.4));
     dT = min(dT, sdSeg(ps, b0, b1) - r1);
 
     float t2 = clamp((b1.y - ps.y) / max(b1.y - b2.y, 0.001), 0.0, 1.0);
@@ -304,53 +329,33 @@ vec3 evalHeroTree(vec2 ps, float uNight, float aa) {
     float bestCover = 0.0;
     float bestLight = 0.0;
 
-    vec4 puffs[26] = vec4[26](
-        vec4(-0.295, 0.268, 0.058, 0.98),
-        vec4(-0.362, 0.292, 0.056, 0.94),
-        vec4(-0.226, 0.304, 0.056, 0.92),
-        vec4(-0.422, 0.338, 0.058, 0.88),
-        vec4(-0.312, 0.336, 0.062, 0.92),
-        vec4(-0.172, 0.352, 0.054, 0.88),
-        vec4(-0.488, 0.390, 0.062, 0.84),
-        vec4(-0.398, 0.402, 0.066, 0.86),
-        vec4(-0.280, 0.408, 0.064, 0.90),
-        vec4(-0.195, 0.415, 0.060, 0.86),
-        vec4(-0.118, 0.418, 0.050, 0.84),
-        vec4(-0.558, 0.462, 0.060, 0.76),
-        vec4(-0.478, 0.478, 0.068, 0.78),
-        vec4(-0.382, 0.476, 0.064, 0.82),
-        vec4(-0.585, 0.534, 0.052, 0.66),
-        vec4(-0.508, 0.556, 0.060, 0.64),
-        vec4(-0.424, 0.564, 0.056, 0.60),
-        vec4(-0.228, 0.496, 0.058, 0.86),
-        vec4(-0.142, 0.506, 0.058, 0.84),
-        vec4(-0.088, 0.542, 0.048, 0.80),
-        vec4(-0.176, 0.564, 0.052, 0.72),
-        vec4(-0.122, 0.588, 0.042, 0.62),
-        vec4(-0.456, 0.612, 0.044, 0.48),
-        vec4(-0.258, 0.582, 0.044, 0.54),
-        vec4(-0.342, 0.364, 0.048, 0.99),
-        vec4(-0.238, 0.460, 0.046, 0.96)
-    );
-
     vec2 lightDir = normalize(mix(vec2(-0.52, -0.85), vec2(0.42, -0.90), uNight));
-    for (int i = 0; i < 26; i++) {
-        vec4 pf = puffs[i];
-        vec2 dp = ps - pf.xy;
-        float dist = length(dp * vec2(0.80, 1.18)) + nBlossom;
-        float mask = smoothstep(pf.z + aa * 1.9, pf.z - aa * 2.2, dist);
-        if (mask > 0.02) {
-            float ndl = clamp(dot(normalize(dp / max(pf.z, 0.001) + vec2(0.0001)), lightDir) * 0.58 + 0.55, 0.0, 1.0);
-            float rim = smoothstep(pf.z, pf.z * 0.22, dist);
-            float puffL = clamp(pf.w * (0.42 + 0.58 * ndl) * (0.72 + 0.28 * rim) + microDapple, 0.05, 1.0);
-            if (mask * (0.36 + puffL) > bestCover * (0.36 + bestLight)) {
-                bestCover = max(bestCover, mask);
-                bestLight = mix(bestLight, puffL, mask);
-            } else {
-                bestCover = max(bestCover, mask);
-            }
-        }
-    }
+    evalCanopyPuff(ps, vec4(-0.295, 0.268, 0.058, 0.98), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.362, 0.292, 0.056, 0.94), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.226, 0.304, 0.056, 0.92), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.422, 0.338, 0.058, 0.88), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.312, 0.336, 0.062, 0.92), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.172, 0.352, 0.054, 0.88), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.488, 0.390, 0.062, 0.84), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.398, 0.402, 0.066, 0.86), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.280, 0.408, 0.064, 0.90), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.195, 0.415, 0.060, 0.86), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.118, 0.418, 0.050, 0.84), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.558, 0.462, 0.060, 0.76), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.478, 0.478, 0.068, 0.78), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.382, 0.476, 0.064, 0.82), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.585, 0.534, 0.052, 0.66), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.508, 0.556, 0.060, 0.64), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.424, 0.564, 0.056, 0.60), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.228, 0.496, 0.058, 0.86), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.142, 0.506, 0.058, 0.84), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.088, 0.542, 0.048, 0.80), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.176, 0.564, 0.052, 0.72), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.122, 0.588, 0.042, 0.62), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.456, 0.612, 0.044, 0.48), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.258, 0.582, 0.044, 0.54), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.342, 0.364, 0.048, 0.99), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
+    evalCanopyPuff(ps, vec4(-0.238, 0.460, 0.046, 0.96), lightDir, nBlossom, microDapple, aa, bestCover, bestLight);
 
     float gapMain  = smoothstep(0.042, 0.012, length((ps - vec2(-0.312, 0.562)) * vec2(0.85, 1.15)));
     float gapLeft  = smoothstep(0.032, 0.010, length((ps - vec2(-0.428, 0.525)) * vec2(0.80, 1.25)));
@@ -425,9 +430,9 @@ void main() {
 
     // 1. Base Sky Gradient (layerCode = 0)
     float skyGrad = clamp(sy / 0.22, 0.0, 1.0);
-    vec3 skySpDay = mix(vec3(0.24, 0.54, 0.86), vec3(0.76, 0.91, 0.99), pow(skyGrad, 0.76));
-    vec3 skyWiDay = mix(vec3(0.36, 0.45, 0.63), vec3(0.95, 0.83, 0.76), pow(skyGrad, 0.70));
-    vec3 skyNight = mix(vec3(0.032, 0.052, 0.140), vec3(0.14, 0.20, 0.38), pow(skyGrad, 0.84));
+    vec3 skySpDay = mix(vec3(0.24, 0.54, 0.86), vec3(0.76, 0.91, 0.99), spow(skyGrad, 0.76));
+    vec3 skyWiDay = mix(vec3(0.36, 0.45, 0.63), vec3(0.95, 0.83, 0.76), spow(skyGrad, 0.70));
+    vec3 skyNight = mix(vec3(0.032, 0.052, 0.140), vec3(0.14, 0.20, 0.38), spow(skyGrad, 0.84));
     vec3 rgb = mix(mix(skySpDay, skyWiDay, uWinter), skyNight, uNight);
     rgb = mix(rgb, vec3(0.70, 0.42, 0.56), dusk * 0.36 * skyGrad);
     float code = 0.0; // Open Sky
@@ -479,11 +484,11 @@ void main() {
         float diagVal = (sx + 0.110) + (sy - 0.168) * 0.66;
         float gorgeShadow = smoothstep(-0.036, 0.012, diagVal + 0.022 * (rockTex - 0.5));
 
-        vec3 spLit  = mix(vec3(0.68, 0.35, 0.22), vec3(0.98, 0.75, 0.52), pow(facet, 0.92));
+        vec3 spLit  = mix(vec3(0.68, 0.35, 0.22), vec3(0.98, 0.75, 0.52), spow(facet, 0.92));
         vec3 spShad = mix(vec3(0.18, 0.11, 0.22), vec3(0.40, 0.24, 0.34), facet);
         vec3 spCliff = mix(spLit, spShad, gorgeShadow);
 
-        vec3 wiLit  = mix(vec3(0.56, 0.26, 0.22), vec3(0.86, 0.52, 0.42), pow(facet, 0.95));
+        vec3 wiLit  = mix(vec3(0.56, 0.26, 0.22), vec3(0.86, 0.52, 0.42), spow(facet, 0.95));
         vec3 wiShad = mix(vec3(0.18, 0.11, 0.24), vec3(0.36, 0.22, 0.35), facet);
         vec3 wiCliff = mix(wiLit, wiShad, gorgeShadow);
         float snowShelf = shelfTop * smoothstep(0.28, 0.64, pillarLit * 0.6 + rockTex * 0.5) * (1.0 - gorgeShadow * 0.55);

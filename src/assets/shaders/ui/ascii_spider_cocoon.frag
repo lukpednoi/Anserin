@@ -49,6 +49,13 @@ float sampleCapturedCode(vec2 px, float W, float capTime) {
     return texture(uCodeTex, vec2(u, yTile / 1088.0)).a;
 }
 
+void evalWrapThread(vec2 cellCenter, vec2 center, vec2 tip, float a, float baseSc, float hitR, inout float sGlyph) {
+    vec2 tgt = center + vec2(cos(a), sin(a)) * (14.0 * baseSc);
+    if (segDist(cellCenter, tip, tgt) <= hitR) {
+        sGlyph = dirGlyph(tgt - tip);
+    }
+}
+
 void main() {
     vec2 worldPx = uBox.xy + qt_TexCoord0 * uBox.zw;
     vec2 cellSz = max(vec2(3.0, 5.0), uGrid.xy);
@@ -170,15 +177,10 @@ void main() {
         float wClk = uWrapFlag.y;
         float hitR = max(cellSz.x * 0.70, cellSz.y * 0.48);
         float sGlyph = 0.0;
-        vec2 tips[4] = vec2[4](uLegTips01.xy, uLegTips01.zw, uLegTips23.xy, uLegTips23.zw);
-        for (int li = 0; li < 4; li++) {
-            float a = wClk * 15.0 + float(li) * 1.6;
-            vec2 tgt = center + vec2(cos(a), sin(a)) * (14.0 * baseSc);
-            float d = segDist(cellCenter, tips[li], tgt);
-            if (d <= hitR) {
-                sGlyph = dirGlyph(tgt - tips[li]);
-            }
-        }
+        evalWrapThread(cellCenter, center, uLegTips01.xy, wClk * 15.0 + 0.0, baseSc, hitR, sGlyph);
+        evalWrapThread(cellCenter, center, uLegTips01.zw, wClk * 15.0 + 1.6, baseSc, hitR, sGlyph);
+        evalWrapThread(cellCenter, center, uLegTips23.xy, wClk * 15.0 + 3.2, baseSc, hitR, sGlyph);
+        evalWrapThread(cellCenter, center, uLegTips23.zw, wClk * 15.0 + 4.8, baseSc, hitR, sGlyph);
         if (sGlyph > 0.5) {
             vec2 auv = vec2((sGlyph + clamp(localUv.x, 0.02, 0.98)) / 16.0, clamp(localUv.y, 0.02, 0.98));
             float ga = clamp(texture(uSilkAtlas, auv).a * 1.45, 0.0, 1.0) * 0.92 * lifeFade;

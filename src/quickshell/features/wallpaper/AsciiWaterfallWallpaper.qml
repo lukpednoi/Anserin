@@ -18,6 +18,7 @@ Item {
     readonly property var treePal: AnserinWallpapers.waterfallPresets[cfg.preset] || AnserinWallpapers.waterfallPresets.sakura
     readonly property bool isLive: active && visible
     readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || atlasImage.status === Image.Error
         || staticPass.status === ShaderEffect.Error
         || fieldPass.status === ShaderEffect.Error
         || waterfallBlitShader.status === ShaderEffect.Error
@@ -191,6 +192,7 @@ Item {
         smooth: true
         mipmap: false
         cache: true
+        onStatusChanged: if (status === Image.Error) console.warn("AsciiWaterfallWallpaper: atlasImage failed:", source)
     }
 
     // Pass 0: Cached static backdrop (cliffs, pines, hillsides, bushes, bench & grand 26-cluster tree)
