@@ -17,6 +17,10 @@ Item {
     readonly property var cfg: AnserinWallpapers.settingsFor(wallpaperId)
     readonly property var treePal: AnserinWallpapers.waterfallPresets[cfg.preset] || AnserinWallpapers.waterfallPresets.sakura
     readonly property bool isLive: active && visible
+    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || staticPass.status === ShaderEffect.Error
+        || fieldPass.status === ShaderEffect.Error
+        || waterfallBlitShader.status === ShaderEffect.Error
     readonly property string screenName: screen ? screen.name : ""
 
     // Physical-pixel ASCII grid (default 4 px -> 480x245 crisp cells on 1920x1080@1.2x!)
@@ -37,6 +41,7 @@ Item {
     property int _swimTextIdx: 0
 
     function _bakeStaticNow() {
+        if (root.width <= 16 || root.height <= 16) return;
         const s = root._sim;
         staticPass.uEnv = Qt.vector4d(s.nightVal, s.winterVal, s.benchDuck.x, s.benchDuck.y);
         staticPass.uTreeLow = Qt.vector4d(s.curLow[0], s.curLow[1], s.curLow[2], 1.0);
@@ -44,6 +49,7 @@ Item {
         staticPass.uTreeHi  = Qt.vector4d(s.curHi[0],  s.curHi[1],  s.curHi[2],  1.0);
         fieldPass.uTreePetal = Qt.vector4d(s.curPetal[0], s.curPetal[1], s.curPetal[2], 1.0);
         staticSource.scheduleUpdate();
+        if (!root.isLive) cellFieldSource.scheduleUpdate();
     }
 
     property int _lastActiveRipples: -1
@@ -183,7 +189,7 @@ Item {
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-waterfall-atlas.png"
         visible: false
         smooth: true
-        mipmap: true
+        mipmap: false
         cache: true
     }
 
@@ -193,7 +199,6 @@ Item {
         id: staticPass
         width: root.gridCols
         height: root.gridRows
-        visible: false
         blending: false
 
         property vector4d uGridAspect: Qt.vector4d(
@@ -206,6 +211,7 @@ Item {
         property vector4d uTreeHi:  root.treePal.hi
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_waterfall_static.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiWaterfallWallpaper: staticPass failed:", log)
     }
 
     ShaderEffectSource {
@@ -224,7 +230,6 @@ Item {
         id: fieldPass
         width: root.gridCols
         height: root.gridRows
-        visible: false
         blending: false
 
         property real nightVal: 0.0
@@ -261,6 +266,7 @@ Item {
         property vector4d uRip5: Qt.vector4d(0, 0, 99, 0)
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_waterfall_field.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiWaterfallWallpaper: fieldPass failed:", log)
     }
 
     ShaderEffectSource {
@@ -287,6 +293,7 @@ Item {
         )
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_waterfall_blit.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiWaterfallWallpaper: waterfallBlitShader failed:", log)
     }
 
     // Pooled floating "quack!" pill for Bench Duck (zero dynamic createObject, zero timers)

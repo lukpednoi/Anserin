@@ -82,6 +82,7 @@ Item {
             property vector4d uDarkRgb: root.darkRgb
 
             fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_crack_gpu.frag.qsb"
+            onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiScorpionCrackLayer: crackShader failed:", log)
         }
     }
 }

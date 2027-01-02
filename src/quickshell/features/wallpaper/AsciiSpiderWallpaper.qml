@@ -19,6 +19,9 @@ Item {
     readonly property var cfg: AnserinWallpapers.settingsFor(wallpaperId)
     readonly property var presetMeta: AnserinWallpapers.spiderPresets[cfg.preset] || AnserinWallpapers.spiderPresets.crimson
     readonly property bool isLive: active && visible
+    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || webStaticPass.status === ShaderEffect.Error
+        || bgShader.status === ShaderEffect.Error
     readonly property real baseScale: Sim.getBaseScale(Math.max(1, width), Math.max(1, height))
     readonly property real spiderScale: Sim.getScale(Math.max(1, width), Math.max(1, height), Number(cfg.scale) || 1.0)
     readonly property real cellH: Math.max(6, Number(cfg.cellSize) || 7)
@@ -277,7 +280,7 @@ Item {
     Image {
         id: atlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-ramp-atlas.png"
-        visible: false; smooth: true; mipmap: true; cache: true
+        visible: false; smooth: true; mipmap: false; cache: true
     }
     Image {
         id: codeTileImage
@@ -287,7 +290,7 @@ Item {
     Image {
         id: silkAtlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-spider-silk-atlas.png"
-        visible: false; smooth: true; mipmap: true; cache: true
+        visible: false; smooth: true; mipmap: false; cache: true
     }
 
     // Pass 0: Cached static pure-white full-screen orb-web (live: false -> 0.0% steady-state GPU!)
@@ -295,13 +298,13 @@ Item {
         id: webStaticPass
         width: root.gridCols
         height: root.gridRows
-        visible: false
         blending: false
 
         property vector4d uScreen: Qt.vector4d(Math.max(1, root.width), Math.max(1, root.height), root.cellW, root.cellH)
         property vector4d uWeb: Qt.vector4d(root.gridCols, root.gridRows, root.webSpokes, 0.0)
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_spider_web.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiSpiderWallpaper: webStaticPass failed:", log)
     }
 
     ShaderEffectSource {
@@ -351,6 +354,7 @@ Item {
         property vector4d uFoot7: root.uFoot7
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_spider_bg.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiSpiderWallpaper: bgShader failed:", log)
     }
 
     // z=1: Pooled tight-bbox pure-GPU code-capture & 5-second pure-white silk cocoons
@@ -396,6 +400,7 @@ Item {
             property vector4d uLeg7: Qt.vector4d(0, 0, 0, 0)
 
             fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_spider_body.frag.qsb"
+            onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiSpiderWallpaper: spiderSlot failed:", log)
         }
     }
 }

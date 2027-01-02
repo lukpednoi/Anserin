@@ -15,6 +15,9 @@ Item {
     readonly property var cfg: AnserinWallpapers.settingsFor(wallpaperId)
     readonly property var palette: AnserinWallpapers.blackHolePresets[cfg.preset] || AnserinWallpapers.blackHolePresets.white
     readonly property bool isLive: active && visible
+    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || fieldPass.status === ShaderEffect.Error
+        || bhShader.status === ShaderEffect.Error
     readonly property string screenName: screen ? screen.name : ""
 
     // Charge & burst constants (max 5.0s hold -> release to explode; 0.25s anti-double-click guard)
@@ -37,8 +40,19 @@ Item {
             _chargeVis = 0.0;
         }
     }
-    onIsLiveChanged: _syncTracking()
-    Component.onCompleted: _syncTracking()
+    function _scheduleFieldBake() {
+        if (root.width > 16 && root.height > 16) cellFieldSource.scheduleUpdate();
+    }
+    onIsLiveChanged: {
+        _syncTracking();
+        if (!isLive) Qt.callLater(_scheduleFieldBake);
+    }
+    onGridColsChanged: if (!isLive) Qt.callLater(_scheduleFieldBake)
+    onGridRowsChanged: if (!isLive) Qt.callLater(_scheduleFieldBake)
+    Component.onCompleted: {
+        _syncTracking();
+        Qt.callLater(_scheduleFieldBake);
+    }
     Component.onDestruction: {
         if (_tracking) {
             CursorTracker.release();
@@ -263,7 +277,7 @@ Item {
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-blackhole-atlas.png"
         visible: false
         smooth: true
-        mipmap: true
+        mipmap: false
         cache: true
     }
 
@@ -278,7 +292,6 @@ Item {
         id: fieldPass
         width: root.gridCols
         height: root.gridRows
-        visible: false
 
         property vector4d uSizeCell: Qt.vector4d(Math.max(1, root.width), Math.max(1, root.height), root.cellW, root.cellH)
         property vector4d uGridDims: Qt.vector4d(root.gridCols, root.gridRows, 0.0, 0.0)
@@ -313,6 +326,7 @@ Item {
         property vector4d uGlowCol: root.palette.glowCol
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_blackhole_field.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiBlackHoleWallpaper: fieldPass failed:", log)
     }
 
     ShaderEffectSource {
@@ -342,5 +356,6 @@ Item {
         )
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_blackhole_blit.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiBlackHoleWallpaper: bhShader failed:", log)
     }
 }

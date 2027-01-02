@@ -88,6 +88,7 @@ Item {
             property vector4d uLegTips23: Qt.vector4d(0, 0, 0, 0)
 
             fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_spider_cocoon.frag.qsb"
+            onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiSpiderCocoonLayer: cocoonShader failed:", log)
         }
     }
 }

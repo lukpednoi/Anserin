@@ -1,5 +1,6 @@
 import QtQuick
 import "../../"
+import "."
 import "ScorpionSim.js" as Sim
 
 // Pure-GPU 60 FPS 3D ASCII Scorpion interactive wallpaper (.Anserin).
@@ -19,6 +20,10 @@ Item {
     readonly property var cfg: AnserinWallpapers.settingsFor(wallpaperId)
     readonly property var presetMeta: AnserinWallpapers.scorpionPresets[cfg.preset] || AnserinWallpapers.scorpionPresets.blue
     readonly property bool isLive: active && visible
+    readonly property bool shaderFailed: GraphicsInfo.api === GraphicsInfo.Software
+        || bgShader.status === ShaderEffect.Error
+        || bodyShader.status === ShaderEffect.Error
+        || tailShader.status === ShaderEffect.Error
     readonly property real baseScale: Sim.getBaseScale(Math.max(1, width), Math.max(1, height))
     readonly property real scorpScale: Sim.getScale(Math.max(1, width), Math.max(1, height), Number(cfg.scale) || 1.0)
     readonly property real cellH: Math.max(6, Number(cfg.cellSize) || 7)
@@ -211,7 +216,7 @@ Item {
     Image {
         id: atlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-ramp-atlas.png"
-        visible: false; smooth: true; mipmap: true; cache: true
+        visible: false; smooth: true; mipmap: false; cache: true
     }
     Image {
         id: codeTileImage
@@ -221,7 +226,7 @@ Item {
     Image {
         id: crackAtlasImage
         source: "file://" + Caching.anserinDir + "/assets/wallpapers/anserin/ascii-crack-atlas.png"
-        visible: false; smooth: true; mipmap: true; cache: true
+        visible: false; smooth: true; mipmap: false; cache: true
     }
 
     readonly property var neonRgbArr: Sim.hslToRgb(root.currentHue, root.currentSat, 58)
@@ -261,6 +266,7 @@ Item {
         property vector4d uFoot7: root.uFoot7
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_scorpion_bg.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiScorpionWallpaper: bgShader failed:", log)
     }
 
     // z=1: Pure-GPU O(1) Neon ASCII shattered-glass cracks (0 ms CPU on click!)
@@ -306,6 +312,7 @@ Item {
         property vector4d uLeg7: root.uLeg7
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_scorpion_body.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiScorpionWallpaper: bodyShader failed:", log)
     }
 
     // z=3: Tight dynamic GPU shader for curved resting tail OR unlimited-stretch whipping spear
@@ -330,5 +337,6 @@ Item {
         property vector4d uP67: root.uP67
 
         fragmentShader: "file://" + Caching.anserinDir + "/assets/shaders/ui/ascii_scorpion_tail.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("AsciiScorpionWallpaper: tailShader failed:", log)
     }
 }

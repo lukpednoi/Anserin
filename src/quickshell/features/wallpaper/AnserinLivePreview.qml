@@ -24,13 +24,33 @@ Item {
         return Qt.resolvedUrl("AsciiEyeWallpaper.qml");
     }
 
+    readonly property bool softwareGraphics: GraphicsInfo.api === GraphicsInfo.Software
+    readonly property bool useFallback: softwareGraphics || ldr.status === Loader.Error || (ldr.item !== null && ldr.item.shaderFailed === true)
+    readonly property string previewPath: targetPath !== "" ? AnserinWallpapers.previewPathFor(targetPath) : ""
+
+    Image {
+        anchors.fill: parent
+        visible: livePreview.active && livePreview.useFallback && livePreview.previewPath !== ""
+        source: visible ? ("file://" + livePreview.previewPath) : ""
+        fillMode: Image.PreserveAspectCrop
+        smooth: true
+        asynchronous: true
+        cache: true
+    }
+
     Loader {
         id: ldr
         anchors.fill: parent
-        active: livePreview.active && livePreview.targetPath !== ""
+        active: livePreview.active && livePreview.targetPath !== "" && !livePreview.softwareGraphics
+        visible: !livePreview.useFallback
         source: livePreview.engineUrl
         opacity: status === Loader.Ready ? 1.0 : 0.0
         Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.warn("AnserinLivePreview: failed to load:", source, livePreview.targetPath);
+            }
+        }
         onLoaded: {
             if (!item) return;
             item.screen = Qt.binding(() => livePreview.hostScreen);
